@@ -93,7 +93,7 @@ const App = (() => {
       h('h2', {}, '新しい症例'),
       h('label', { class: 'field' }, '患者ID（氏名は入れない）', code),
       h('button', { class: 'primary', type: 'submit' }, '追加する'));
-    root.replaceChildren(h('div', { class: 'page' },
+    root.replaceChildren(h('div', { class: 'page home' },
       h('header', { class: 'hero' }, h('h1', {}, 'Case Photo'), h('p', {}, '症例写真')),
       form, h('div', { class: 'card' }, h('h2', {}, `症例一覧（${cases.length}件）`), search, h('p', {}), list),
       Drive.panel()));
