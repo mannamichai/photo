@@ -1,7 +1,8 @@
-/* 白地に黒、細い罫線と余白で区切る。外部のフォントは読み込まない */
+/* 生成りの地に黒、細い罫線と余白で区切る。ボタンや入力欄は白。外部のフォントは読み込まない */
+:root { --bg: #e9e7e3; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; background: #fff; color: #000; color-scheme: light; accent-color: #000; font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; font-weight: 500; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: #000; color-scheme: light; accent-color: #000; font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; font-weight: 500; }
 body { -webkit-tap-highlight-color: transparent; line-height: 1.6; }
 #screen { min-height: 100%; }
 .page { max-width: 760px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 20px calc(48px + env(safe-area-inset-bottom)); }
@@ -28,8 +29,8 @@ details.card[open] { padding-bottom: 0; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > .grow { flex: 1; }
 .muted { color: #555; font-size: 13px; line-height: 1.8; }
-.case { display: block; position: relative; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #ddd; border-radius: 0; padding: 14px 32px 14px 0; }
-.case::after { content: "→"; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.case { display: block; position: relative; width: 100%; text-align: left; border: 0; padding: 12px 36px 12px 14px; margin-bottom: 8px; }
+.case::after { content: "→"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); }
 .case strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
 .thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; }
 .thumb { flex: 0 0 104px; padding: 4px; text-align: center; font-size: 12px; border-color: #ddd; }
@@ -43,7 +44,7 @@ details.card[open] { padding-bottom: 0; }
 .tabs button:last-child { border-radius: 0 5px 5px 0; border-left: 0; }
 
 /* 撮影画面 */
-.cam { position: fixed; inset: 0; display: flex; flex-direction: column; background: #fff; padding-top: env(safe-area-inset-top); line-height: 1.5; }
+.cam { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); padding-top: env(safe-area-inset-top); line-height: 1.5; }
 .cam-top { display: flex; gap: 8px; align-items: center; padding: 6px 10px; }
 .cam-top .title { flex: 1; font-size: 14px; font-weight: 700; }
 .stage-wrap { flex: 1; min-height: 120px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
@@ -78,6 +79,6 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 .cmp canvas { display: block; width: 100%; height: auto; }
 .cmp canvas.swipe { touch-action: pan-y; cursor: ew-resize; }
 .cmp ~ .card { margin-top: 24px; }
-dialog { background: #fff; color: inherit; border: 1px solid #000; border-radius: 8px; width: min(92vw, 460px); padding: 16px; }
+dialog { background: var(--bg); color: inherit; border: 1px solid #000; border-radius: 8px; width: min(92vw, 460px); padding: 16px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog img { width: 100%; max-height: 60vh; object-fit: contain; background: #f2f2f2; }
