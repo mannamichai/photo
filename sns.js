@@ -153,34 +153,66 @@ const Sns = (() => {
     lines.forEach((line, i) => c.fillText(line, x, top + gap * i));
     c.restore();
   }
-  // 隠す部分。位置と大きさは比較写真に対する割合(写真を動かしても一緒に動く)
-  const MASKS = { circle: '●', square: '■', mosaic: 'モザイク' };
-  function maskRect(m, r) {
-    const w = r.w * m.w, height = m.type === 'circle' ? w : r.w * m.h;
-    return { x: r.x + r.w * m.x - w / 2, y: r.y + r.h * m.y - height / 2, w, h: height };
+  // 写真の切り抜き。w・h は見せる範囲の割合、z は拡大、x・y は見せる位置(0〜1)。z・x・y はビフォアとアフターの順
+  const GAP = 12;
+  const noCrop = () => ({ w: 1, h: 1, linked: true, z: [1, 1], x: [0.5, 0.5], y: [0.5, 0.5] });
+  // 2枚を切り抜いて左右に並べる。parts には、元の写真のどこを使ったかを残す
+  function compose(canvas, { photos, labels, W, H, crop }) {
+    const fw = Math.round(W * crop.w), fh = Math.round(H * crop.h);
+    canvas.width = fw * 2 + GAP; canvas.height = fh;
+    const c = canvas.getContext('2d');
+    c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, fh);
+    const parts = photos.map((photo, i) => {
+      const z = crop.z[i], sw = fw / z, sh = fh / z, sx = (W - sw) * crop.x[i], sy = (H - sh) * crop.y[i];
+      const k = photo.width / W, dx = i * (fw + GAP);
+      c.drawImage(photo, sx * k, sy * k, sw * k, sh * k, dx, 0, fw, fh);
+      const size = Math.max(24, Math.round(fw * 0.037));
+      c.font = `bold ${size}px sans-serif`;
+      const width = c.measureText(labels[i]).width + size * 0.8;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(dx + 20, 20, width, size * 1.5);
+      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], dx + 20 + size * 0.4, 20 + size * 0.77);
+      return { z, sx, sy, dx };
+    });
+    return { canvas, parts, W, H, fw, full: W * 2 + GAP };
   }
-  function drawMask(c, m, r) {
-    const a = maskRect(m, r);
+
+  // 隠す部分。位置と大きさは切り抜く前の左右並べに対する割合なので、切り抜きや拡大をしても写真の同じ場所を隠す
+  const MASKS = { circle: '●', square: '■', mosaic: 'モザイク' };
+  const sideOf = (m, v) => m.x * v.full < v.W + GAP / 2 ? 0 : 1;
+  // r: 仕上がりの中で写真を置いた範囲。clip はその写真1枚分の範囲
+  function maskRect(m, r, v) {
+    const side = sideOf(m, v), p = v.parts[side], k = r.w / v.canvas.width;
+    const cx = r.x + (p.dx + (m.x * v.full - side * (v.W + GAP) - p.sx) * p.z) * k;
+    const cy = r.y + (m.y * v.H - p.sy) * p.z * k;
+    const w = m.w * v.full * p.z * k, height = m.type === 'circle' ? w : m.h * v.full * p.z * k;
+    return { x: cx - w / 2, y: cy - height / 2, w, h: height, scale: p.z * k, clip: { x: r.x + p.dx * k, y: r.y, w: v.fw * k, h: r.h } };
+  }
+  function drawMask(c, m, r, v) {
+    const a = maskRect(m, r, v);
+    c.save(); c.beginPath(); c.rect(a.clip.x, a.clip.y, a.clip.w, a.clip.h); c.clip();
     if (m.type === 'circle') {
       c.fillStyle = m.color; c.beginPath(); c.arc(a.x + a.w / 2, a.y + a.h / 2, a.w / 2, 0, Math.PI * 2); c.fill();
     } else if (m.type === 'square') {
       c.fillStyle = m.color; c.fillRect(a.x, a.y, a.w, a.h);
     } else {
       // 小さく縮めてから拡大して戻すので、元の細部は画像に残らない
-      const x = Math.max(0, Math.floor(a.x)), y = Math.max(0, Math.floor(a.y));
-      const w = Math.min(c.canvas.width, Math.ceil(a.x + a.w)) - x, height = Math.min(c.canvas.height, Math.ceil(a.y + a.h)) - y;
-      if (w <= 0 || height <= 0) return;
-      const small = document.createElement('canvas');
-      small.width = Math.max(1, Math.round(w / m.block)); small.height = Math.max(1, Math.round(height / m.block));
-      const sc = small.getContext('2d');
-      sc.imageSmoothingQuality = 'high';
-      sc.drawImage(c.canvas, x, y, w, height, 0, 0, small.width, small.height);
-      c.save(); c.imageSmoothingEnabled = false;
-      c.drawImage(small, 0, 0, small.width, small.height, x, y, w, height);
-      c.restore();
+      const x = Math.max(0, Math.floor(Math.max(a.x, a.clip.x))), y = Math.max(0, Math.floor(Math.max(a.y, a.clip.y)));
+      const w = Math.min(c.canvas.width, Math.ceil(Math.min(a.x + a.w, a.clip.x + a.clip.w))) - x;
+      const height = Math.min(c.canvas.height, Math.ceil(Math.min(a.y + a.h, a.clip.y + a.clip.h))) - y;
+      if (w > 0 && height > 0) {
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(w / m.block)); small.height = Math.max(1, Math.round(height / m.block));
+        const sc = small.getContext('2d');
+        sc.imageSmoothingQuality = 'high';
+        sc.drawImage(c.canvas, x, y, w, height, 0, 0, small.width, small.height);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(small, 0, 0, small.width, small.height, x, y, w, height);
+      }
     }
+    c.restore();
   }
-  function render(canvas, s, photo, bg, masks = []) {
+  function render(canvas, s, view, bg, masks = []) {
+    const photo = view.canvas;
     const [, W, H] = SIZES[s.size];
     canvas.width = W; canvas.height = H;
     const c = canvas.getContext('2d');
@@ -193,18 +225,22 @@ const Sns = (() => {
     if (s.frame) { c.fillStyle = '#fff'; c.fillRect(x - 14, y - 14, w + 28, h + 28); }
     c.drawImage(photo, x, y, w, h);
     canvas.photoRect = { x, y, w, h };
-    masks.forEach(m => drawMask(c, m, canvas.photoRect));
+    masks.forEach(m => drawMask(c, m, canvas.photoRect, view));
     s.texts.forEach(t => drawText(c, t, W, H));
   }
 
-  // photo: 左右に並べた比較画像(canvas)。masks: 隠す部分(この写真だけに使い、テンプレートには入れない)
+  // args: photos(ビフォア・アフターの canvas)、labels、1枚の大きさ W・H、
+  // crop(切り抜き)と masks(隠す部分)はこの写真だけに使い、テンプレートには入れない
   // preset: 呼び出したテンプレートの設定
   function open(root, args, preset, chosen = '') {
-    const { photo, filename, onClose, masks = [] } = args;
+    const { filename, onClose, masks = [], crop = noCrop() } = args;
+    const source = { ...args, crop };
+    const composed = document.createElement('canvas');
+    let view = null;
     const s = preset || load();
     let bg = null;
     const canvas = h('canvas', { class: 'sns-preview', role: 'img', 'aria-label': '投稿画像の仕上がり' });
-    const draw = () => render(canvas, s, photo, bg, masks);
+    const draw = () => { view = compose(composed, source); render(canvas, s, view, bg, masks); };
     let saveTimer = 0;
     const changed = () => { draw(); clearTimeout(saveTimer); saveTimer = setTimeout(() => store(s), 400); };
     function loadBg() {
@@ -308,13 +344,43 @@ const Sns = (() => {
         slider('上下', m, 'y', 0, 1, 0.002),
         m.type === 'mosaic' ? null : color('色', m, 'color'),
         h('div', { class: 'row' },
-          h('button', { onclick: () => { masks.push({ ...m, x: m.x < 0.5 ? m.x + 0.5 : m.x - 0.5 }); renderMasks(); draw(); } }, '反対側の写真にも付ける'),
+          h('button', { onclick: () => {
+            const shift = (view.W + GAP) / view.full;
+            masks.push({ ...m, x: m.x + (sideOf(m, view) ? -shift : shift) }); renderMasks(); draw();
+          } }, '反対側の写真にも付ける'),
           h('button', { class: 'danger', onclick: () => { masks.splice(i, 1); renderMasks(); draw(); } }, '削除')))));
     }
     const addMask = type => h('button', { onclick: () => {
-      masks.push({ type, x: 0.25, y: 0.5, w: 0.1, h: type === 'mosaic' ? 0.08 : 0.05, color: '#000000', block: 24 });
+      // 切り抜いていても見えるように、ビフォアの見えている範囲の中央に置く
+      const p = view.parts[0], size = 1 / p.z * crop.w;
+      masks.push({ type, x: (p.sx + view.fw / p.z / 2) / view.full, y: (p.sy + view.canvas.height / p.z / 2) / view.H,
+        w: 0.1 * size, h: (type === 'mosaic' ? 0.08 : 0.05) * size, color: '#000000', block: 24 });
       renderMasks(); draw();
     } }, `${MASKS[type]}を追加`);
+
+    // 写真の切り抜き
+    const cropList = h('div', {});
+    function renderCrop() {
+      const range = (label, value, min, max, apply) => {
+        const input = h('input', { type: 'range', min, max, step: 0.005, oninput: e => { apply(+e.target.value); draw(); } });
+        input.value = value;
+        return h('label', { class: 'slider' }, h('span', {}, label), input);
+      };
+      // 一緒に調整するときは、2枚に同じ値を入れる
+      const one = i => ['z', 'x', 'y'].map((key, n) => range(['拡大', '左右の位置', '上下の位置'][n], crop[key][i], key === 'z' ? 1 : 0, key === 'z' ? 3 : 1,
+        v => { if (crop.linked) crop[key] = [v, v]; else crop[key][i] = v; }));
+      cropList.replaceChildren(
+        range('見せる横幅', crop.w, 0.3, 1, v => { crop.w = v; }),
+        range('見せる高さ', crop.h, 0.3, 1, v => { crop.h = v; }),
+        h('div', { class: 'row' },
+          h('button', { class: crop.linked ? 'on' : '', 'aria-pressed': String(crop.linked), onclick: () => {
+            crop.linked = !crop.linked;
+            if (crop.linked) for (const key of ['z', 'x', 'y']) crop[key] = [crop[key][0], crop[key][0]];
+            renderCrop(); draw();
+          } }, 'ビフォアとアフターを一緒に調整'),
+          h('button', { onclick: () => { Object.assign(crop, noCrop()); renderCrop(); draw(); } }, '切り抜きを戻す')),
+        ...(crop.linked ? one(0) : [h('h3', {}, 'ビフォア'), ...one(0), h('h3', {}, 'アフター'), ...one(1)]));
+    }
 
     // 仕上がりの上で、隠す部分を指で動かす
     let held = null;
@@ -325,18 +391,18 @@ const Sns = (() => {
     canvas.addEventListener('pointerdown', e => {
       const p = point(e), pad = 30;
       const m = [...masks].reverse().find(m => {
-        const a = maskRect(m, canvas.photoRect);
+        const a = maskRect(m, canvas.photoRect, view);
         return p.x >= a.x - pad && p.x <= a.x + a.w + pad && p.y >= a.y - pad && p.y <= a.y + a.h + pad;
       });
       if (!m) return;
-      held = { m, from: p, x: m.x, y: m.y };
+      held = { m, from: p, x: m.x, y: m.y, scale: maskRect(m, canvas.photoRect, view).scale };
       canvas.setPointerCapture(e.pointerId);
     });
     canvas.addEventListener('pointermove', e => {
       if (!held) return;
-      const p = point(e), r = canvas.photoRect, clamp = v => Math.max(0, Math.min(1, v));
-      held.m.x = clamp(held.x + (p.x - held.from.x) / r.w);
-      held.m.y = clamp(held.y + (p.y - held.from.y) / r.h);
+      const p = point(e), clamp = v => Math.max(0, Math.min(1, v));
+      held.m.x = clamp(held.x + (p.x - held.from.x) / held.scale / view.full);
+      held.m.y = clamp(held.y + (p.y - held.from.y) / held.scale / view.H);
       draw();
     });
     const drop = () => { if (held) { held = null; renderMasks(); } };
@@ -401,7 +467,10 @@ const Sns = (() => {
         h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
         h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput),
         h('p', {}), colorField),
-      h('div', { class: 'card' }, h('h2', {}, '比較写真'),
+      h('div', { class: 'card' }, h('h2', {}, '写真の切り抜き'),
+        h('p', { class: 'muted' }, '余分な背景は「見せる横幅・高さ」で切り、拡大と位置で合わせます。比較として正しく伝わるよう、2枚は同じ倍率が基本です。'),
+        cropList),
+      h('div', { class: 'card' }, h('h2', {}, '比較写真全体の大きさ'),
         slider('大きさ', s, 'scale', 0.4, 1, 0.005),
         slider('上下', s, 'y', 0.2, 0.8, 0.005),
         h('div', { class: 'row' }, toggle('白い枠', s, 'frame'))),
@@ -414,13 +483,14 @@ const Sns = (() => {
         if (!blob) return alert('画像を作れませんでした');
         deliver(blob, filename).catch(e => alert(e.message));
       }, 'image/jpeg', 0.92) }, '投稿画像をダウンロード'));
-    renderTexts(); renderMasks(); markDesign();
+    draw();
+    renderTexts(); renderCrop(); renderMasks(); markDesign();
     root.append(page);
     window.scrollTo(0, 0);
-    draw(); loadBg();
+    loadBg();
     updateButtons();
     refresh(chosen).catch(e => alert('テンプレートを読み込めませんでした: ' + e.message));
   }
 
-  return { open };
+  return { open, noCrop };
 })();
