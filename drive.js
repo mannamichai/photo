@@ -9,7 +9,7 @@ const Drive = (() => {
   const KEY = 'drive-settings';
 
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-  let settings = load(); // { clientId, enabled, email, rootId }
+  let settings = load(); // { clientId, enabled(連携済み), dest(選んだ保存先), email, rootId }
   const save = patch => { settings = { ...settings, ...patch }; localStorage.setItem(KEY, JSON.stringify(settings)); };
 
   let token = '', expires = 0, folders = new Map(), running = null, message = '', scriptPromise = null;
@@ -19,6 +19,9 @@ const Drive = (() => {
   const fixedClientId = () => (window.APP_CONFIG && window.APP_CONFIG.googleClientId) || '';
   const clientId = () => fixedClientId() || settings.clientId || '';
   const hasToken = () => !!token && Date.now() < expires;
+  // 選んでいる保存先。連携済みでも「この端末」を選んでいる間は送らない
+  const dest = () => settings.dest || (settings.enabled ? 'drive' : 'device');
+  const active = () => !!settings.enabled && dest() === 'drive';
 
   // Google のログイン部品は、連携を設定した場合だけ読み込む
   function loadScript() {
@@ -102,7 +105,7 @@ const Drive = (() => {
     save({ enabled: true, email, rootId });
   }
 
-  const isPending = p => settings.enabled && p.driveRoot !== settings.rootId;
+  const isPending = p => active() && p.driveRoot !== settings.rootId;
   async function pending(caseId) {
     const list = caseId ? await DB.photos(caseId) : await DB.allPhotos();
     return list.filter(isPending).sort((a, b) => a.takenAt - b.takenAt);
@@ -138,14 +141,14 @@ const Drive = (() => {
   // 未送信の写真を順に送る。同時に2回は走らせない
   function sync() {
     if (running) return running;
-    if (!settings.enabled || !hasToken()) { notify(); return Promise.resolve(); }
+    if (!active() || !hasToken()) { notify(); return Promise.resolve(); }
     running = (async () => {
       let sent = 0;
       const tried = new Set();
       try {
         for (;;) {
           const list = (await pending()).filter(p => !tried.has(p.id));
-          if (!list.length || !settings.enabled) break;
+          if (!list.length || !active()) break;
           notify(`ドライブに送信中… 残り${list.length}枚`);
           tried.add(list[0].id);
           await upload(list[0]);
@@ -171,7 +174,7 @@ const Drive = (() => {
   function disconnect() {
     if (token && window.google && window.google.accounts) window.google.accounts.oauth2.revoke(token, () => {});
     token = ''; folders = new Map();
-    save({ enabled: false, email: '', rootId: '' });
+    save({ enabled: false, dest: 'device', email: '', rootId: '' });
     notify('連携を解除しました。ドライブに送った写真は残ります');
   }
 
@@ -183,39 +186,46 @@ const Drive = (() => {
       if (box.isConnected) seen = true;
       else if (seen) return listeners.delete(render);
       const mine = ++seq;
-      const count = settings.enabled ? (await pending(caseId)).length : 0;
+      const count = active() ? (await pending(caseId)).length : 0;
       if (mine !== seq) return;
       const note = message ? h('p', { class: 'muted', role: 'status' }, message) : null;
+      // 症例の画面では、ドライブに保存している場合だけ状況を出す
+      box.hidden = !!caseId && !active();
+      const tab = (value, text) => h('button', { role: 'tab', class: dest() === value ? 'on' : '', 'aria-selected': String(dest() === value), onclick: () => {
+        save({ dest: value });
+        if (value === 'drive' && clientId()) loadScript().catch(e => notify(e.message));
+        notify('');
+      } }, text);
+      const tabs = caseId ? null : h('div', { class: 'tabs', role: 'tablist' }, tab('device', 'この端末'), tab('drive', 'Google ドライブ'));
+      const show = (...children) => box.replaceChildren(...[h('h2', {}, '保存先'), tabs, ...children, note].filter(Boolean));
+      if (dest() === 'device') {
+        show(h('p', { class: 'muted' }, '写真はこの端末のアプリ内だけに保存します。Google には送りません。'));
+        return;
+      }
       if (!settings.enabled) {
-        // 症例の画面では、連携していなければ何も出さない
-        box.hidden = !!caseId;
         const input = h('input', { placeholder: '例: 1234-abcd.apps.googleusercontent.com', autocapitalize: 'off', autocomplete: 'off', onchange: e => {
           save({ clientId: e.target.value.trim() }); if (clientId()) loadScript().catch(err => notify(err.message)); notify('');
         } });
         input.value = settings.clientId || '';
-        box.replaceChildren(...[
-          h('h2', {}, '保存先: この端末のみ'),
-          h('p', { class: 'muted' }, 'Google ドライブと連携すると、端末に加えてドライブにも写真を保存できます。患者IDと写真が Google に送られます。勤務先で認められたアカウントを使ってください。'),
+        show(
+          h('p', { class: 'muted' }, '端末に加えて Google ドライブにも写真を保存します。連携すると患者IDと写真が Google に送られます。勤務先で認められたアカウントを使ってください。'),
           fixedClientId() ? null : h('label', { class: 'field' }, 'Google クライアントID（設定担当者が入力）', input),
-          h('button', { disabled: !clientId(), onclick: connectAndSync }, 'Google にログインして連携'),
-          note].filter(Boolean));
+          h('button', { class: 'primary', disabled: !clientId(), onclick: connectAndSync }, 'Google にログインして連携'));
         return;
       }
-      box.hidden = false;
-      box.replaceChildren(...[
-        h('h2', {}, '保存先: この端末 ＋ Google ドライブ'),
+      show(
+        h('p', {}, 'この端末と Google ドライブの両方に保存します。'),
         h('p', { class: 'muted' }, `${settings.email || 'アカウント名を取得できません'} の「${ROOT_NAME}」フォルダ`),
         h('p', {}, count ? `ドライブに未送信: ${count}枚` : 'すべての写真をドライブに送信済み'),
         h('div', { class: 'row' },
           h('button', { class: count ? 'primary' : '', disabled: !count || !!running, onclick: connectAndSync }, hasToken() ? '未送信を送る' : 'ログインして送る'),
-          caseId ? null : h('button', { onclick: () => { if (confirm('Google ドライブとの連携を解除します。よろしいですか？')) disconnect(); } }, '連携を解除')),
-        note].filter(Boolean));
+          caseId ? null : h('button', { onclick: () => { if (confirm('Google ドライブとの連携を解除します。よろしいですか？')) disconnect(); } }, '連携を解除')));
     }
     listeners.add(render);
-    if (clientId()) loadScript().catch(() => {});
+    if (dest() === 'drive' && clientId()) loadScript().catch(() => {});
     render();
     return box;
   }
 
-  return { panel, sync, isEnabled: () => !!settings.enabled };
+  return { panel, sync };
 })();
