@@ -196,7 +196,7 @@ const Camera = (() => {
           h('button', { class: 'grow', onclick: done }, '撮り直す'),
           h('button', { class: 'grow primary', onclick: async e => {
             e.target.disabled = true;
-            try { await DB.putPhoto(photo); done(); close(); }
+            try { await DB.putPhoto(photo); done(); close(); Drive.sync(); }
             catch (err) { e.target.disabled = false; alert('保存できませんでした: ' + err.message); }
           } }, 'この写真を保存')));
       dlg.addEventListener('cancel', e => { e.preventDefault(); done(); });

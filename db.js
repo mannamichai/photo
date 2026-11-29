@@ -32,6 +32,12 @@ const DB = (() => {
     allPhotos: () => run('photos', 'readonly', t => t.objectStore('photos').getAll()),
     getPhoto: id => run('photos', 'readonly', t => t.objectStore('photos').get(id)),
     putPhoto: p => run('photos', 'readwrite', t => t.objectStore('photos').put(p)),
+    // 他の変更を上書きしないよう、読み込みと書き込みを1回の処理で行う。削除済みなら何もしない
+    patchPhoto: (id, patch) => run('photos', 'readwrite', t => {
+      const store = t.objectStore('photos');
+      const req = store.get(id);
+      req.onsuccess = () => { if (req.result) store.put({ ...req.result, ...patch }); };
+    }),
     deletePhoto: id => run('photos', 'readwrite', t => t.objectStore('photos').delete(id)),
     async deleteCase(id) {
       const list = await this.photos(id);

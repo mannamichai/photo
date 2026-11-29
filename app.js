@@ -98,8 +98,9 @@ const App = (() => {
     root.replaceChildren(h('div', { class: 'page' },
       h('header', {}, h('h1', {}, '症例写真')),
       form, h('div', { class: 'card' }, h('h2', {}, `症例一覧（${cases.length}件）`), search, h('p', {}), list),
+      Drive.panel(),
       h('div', { class: 'card' }, h('h2', {}, 'バックアップ'),
-        h('p', { class: 'muted' }, '写真はこの端末のこのアプリ内だけに保存されます。アプリやブラウザのデータを消すと失われるので、定期的にダウンロードしてください。ダウンロードしたファイルは暗号化されないため、保管場所に注意してください。'),
+        h('p', { class: 'muted' }, '写真はこの端末のこのアプリ内に保存されます（Google ドライブ連携中は、ドライブにも送ります）。アプリやブラウザのデータを消すと失われるので、定期的にダウンロードしてください。ダウンロードしたファイルは暗号化されないため、保管場所に注意してください。'),
         h('div', { class: 'row' },
           h('button', { onclick: () => backup().catch(e => alert('ダウンロードできませんでした: ' + e.message)) }, 'バックアップをダウンロード'),
           h('button', { onclick: () => restoreInput.click() }, 'バックアップを読み込む'), restoreInput))));
@@ -184,6 +185,7 @@ const App = (() => {
         h('label', { class: 'field' }, '施術名', procInput),
         h('label', { class: 'field' }, '撮影条件メモ', memo),
         h('label', {}, consent, '写真撮影・利用の同意を確認した')),
+      Drive.panel(caseId),
       ...taken.map(a => a.el), ...groups.filter(Boolean),
       h('button', { class: 'danger', onclick: async () => {
         if (!confirm(`症例「${kase.code}」と写真${photos.length}枚を削除します。元に戻せません。`)) return;
