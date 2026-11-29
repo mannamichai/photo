@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice">
+  <!-- 画面全体の背景。淡いグレーにゆらいだ輪(このアプリ用に作成) -->
+  <rect width="1200" height="900" fill="#eaebef"/>
+  <g fill="none" stroke="#cdd5e0" stroke-linecap="round">
+    <path stroke-width="44" stroke-opacity=".42" d="M60 20 C40 160 10 280 90 360 C170 470 340 500 420 420 C520 350 510 190 440 100 C400 40 380 -10 390 -40"/>
+    <path stroke-width="34" stroke-opacity=".38" d="M300 150 C300 60 430 40 520 80 C640 90 800 130 810 250 C860 370 720 440 600 420 C470 460 290 360 300 150 Z"/>
+    <path stroke-width="52" stroke-opacity=".3" d="M720 -40 C700 90 780 170 900 150 C1060 110 1180 220 1150 360 C1180 500 1040 590 920 540 C800 520 760 420 780 340"/>
+    <path stroke-width="40" stroke-opacity=".36" d="M350 540 C330 700 470 840 640 800 C760 860 940 780 930 660 C960 560 860 500 780 540"/>
+    <path stroke-width="22" stroke-opacity=".5" d="M860 620 C880 560 960 570 972 620 C1010 668 950 710 900 692 C850 696 828 654 860 620 Z"/>
+    <path stroke-width="30" stroke-opacity=".28" d="M-40 640 C90 600 190 690 180 790 C190 860 130 920 60 950"/>
+  </g>
+</svg>
