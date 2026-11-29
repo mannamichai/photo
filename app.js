@@ -64,6 +64,12 @@ const App = (() => {
     'パーツ': '<path d="M5 32q27-30 54 0q-27 30-54 0z"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3"/>',
     '体': '<path d="M23 6v13c-5 2-8 7-6 13c3 8 4 14-1 26q16 5 32 0c-5-12-4-18-1-26c2-6-1-11-6-13V6"/><path d="M23 19q9 11 18 0"/><path d="M32 31v1M32 40v1M32 49v1"/>'
   };
+  // トップの題字。CASE は山なり、PHOTO は谷なりの線に沿わせて、ずらして置く
+  const TITLE = '<svg viewBox="0 0 320 176" role="img" aria-label="Case Photo 症例写真">'
+    + '<path id="arc-case" d="M30 92Q96 2 176 66" fill="none"/><path id="arc-photo" d="M104 108Q200 178 296 70" fill="none"/>'
+    + '<text class="word"><textPath href="#arc-case" startOffset="50%">CASE</textPath></text>'
+    + '<text class="word"><textPath href="#arc-photo" startOffset="50%">PHOTO</textPath></text>'
+    + '<text class="sub" x="88" y="164">症例写真</text></svg>';
   let urls = [];
   const objectUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const reset = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; window.scrollTo(0, 0); };
@@ -93,8 +99,10 @@ const App = (() => {
       h('h2', {}, '新しい症例'),
       h('label', { class: 'field' }, '患者ID（氏名は入れない）', code),
       h('button', { class: 'primary', type: 'submit' }, '追加する'));
+    const title = h('h1', {});
+    title.innerHTML = TITLE;
     root.replaceChildren(h('div', { class: 'page home' },
-      h('header', { class: 'hero' }, h('h1', {}, h('span', {}, 'Case'), ' ', h('span', {}, 'Photo')), h('p', {}, '症例写真')),
+      h('header', { class: 'hero' }, title),
       form, h('div', { class: 'card' }, h('h2', {}, `症例一覧（${cases.length}件）`), search, h('p', {}), list),
       Drive.panel()));
     render();

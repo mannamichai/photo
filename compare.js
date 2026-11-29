@@ -31,11 +31,6 @@ const Compare = (() => {
     let bTone = { ...PLAIN }, aTone = { ...PLAIN };
     const toneOf = side => side === 'before' ? bTone : aTone;
     const adjusted = side => toneOf(side).light !== 1 || toneOf(side).warm !== 0;
-    // 調整した写真がどれか分かる表示。どちらも調整していなければ空
-    function noteText() {
-      const sides = ['before', 'after'].filter(adjusted).map(s => s.toUpperCase());
-      return sides.length ? `明るさ・色味を調整しています（${sides.join('・')}）` : '';
-    }
     const cache = {};
     function toned(side) {
       const bmp = side === 'before' ? bBmp : aBmp;
@@ -57,16 +52,6 @@ const Compare = (() => {
       cache[side] = { bmp, key, canvas: c };
       return c;
     }
-    // 調整したことが分かる表示を、画像の下に入れる
-    function note(c, width) {
-      const text = noteText();
-      if (!text) return;
-      c.save(); c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const w = c.measureText(text).width + 28;
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect((width - w) / 2, H - 60, w, 44);
-      c.fillStyle = '#fff'; c.fillText(text, width / 2, H - 38);
-      c.restore();
-    }
     function panel(c, bmp, a, dx) {
       c.save(); c.beginPath(); c.rect(dx, 0, W, H); c.clip();
       paint(c, bmp, a, dx);
@@ -84,7 +69,6 @@ const Compare = (() => {
       panel(c, toned('after'), adj, W + 12);
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
-      note(c, W * 2 + 12);
     }
     function draw() {
       if (!bBmp || !aBmp) return;
@@ -106,7 +90,6 @@ const Compare = (() => {
         ctx.font = 'bold 44px sans-serif';
         label(ctx, 'AFTER', W - ctx.measureText('AFTER').width - 56);
       }
-      note(ctx, W);
     }
 
     async function load() {
@@ -239,7 +222,7 @@ const Compare = (() => {
       if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
       Route.set('sns', kase.id, angleId);
-      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, note: noteText(), filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
         onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); } });
     }
 
@@ -273,7 +256,7 @@ const Compare = (() => {
       h('div', { class: 'row cmp-actions' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
-      h('p', { class: 'muted cmp-note' }, '調整できるのは位置・大きさ・回転と、明るさ・色味だけです。肌や形は加工しません。明るさ・色味を変えると、画像に表示が入ります。')));
+      h('p', { class: 'muted cmp-note' }, '調整できるのは位置・大きさ・回転と、明るさ・色味だけです。肌や形は加工しません。')));
     await load();
     if (post) makePost();
   }

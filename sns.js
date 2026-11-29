@@ -12,7 +12,7 @@ const Sns = (() => {
     title: { name: 'タイトル', placeholder: 'タイトルを入力（改行できます）', make: () => ({ ...newText(0.1), role: 'title' }) },
     bottom: { name: '下の文字', placeholder: '説明などを入力（改行できます）', make: () => ({ ...newText(0.9), size: 40, role: 'bottom' }) }
   };
-  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, frame: false, frameColor: '#ffffff', frameWidth: 14, items: [], texts: Object.values(FIXED).map(f => f.make()) });
+  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, tall: {}, frame: false, frameColor: '#ffffff', frameWidth: 14, items: [], texts: Object.values(FIXED).map(f => f.make()) });
   // 背景デザインに合わせた色と書体
   const inked = (t, design) => DESIGNS[design] ? { ...t, color: DESIGNS[design].ink, font: DESIGNS[design].font } : t;
 
@@ -77,6 +77,7 @@ const Sns = (() => {
   function complete(saved) {
     const s = { ...defaults(), ...saved };
     if (!SIZES[s.size]) s.size = 'square';
+    s.tall = { ...s.tall };
     s.texts = (Array.isArray(s.texts) ? s.texts : []).map(t => ({ ...newText(0.5), ...t }));
     for (const [role, f] of Object.entries(FIXED)) {
       if (s.texts.some(t => t.role === role)) continue;
@@ -150,7 +151,7 @@ const Sns = (() => {
   const GAP = 12;
   const noCrop = () => ({ w: 1, h: 1, linked: true, z: [1, 1], x: [0.5, 0.5], y: [0.5, 0.5] });
   // 2枚を切り抜いて左右に並べる。parts には、元の写真のどこを使ったかを残す
-  function compose(canvas, { photos, labels, W, H, crop, note }) {
+  function compose(canvas, { photos, labels, W, H, crop }) {
     const fw = Math.round(W * crop.w), fh = Math.round(H * crop.h);
     canvas.width = fw * 2 + GAP; canvas.height = fh;
     const c = canvas.getContext('2d');
@@ -166,14 +167,6 @@ const Sns = (() => {
       c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], dx + 20 + size * 0.4, 20 + size * 0.77);
       return { z, sx, sy, dx };
     });
-    // 明るさ・色味を調整した写真には、切り抜いても残る位置に表示を入れる
-    if (note) {
-      c.font = `bold ${Math.max(20, Math.round(fw * 0.028))}px sans-serif`; c.textAlign = 'center';
-      const width = c.measureText(note).width + 24, height = Math.max(32, Math.round(fw * 0.045));
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect((canvas.width - width) / 2, fh - height - 12, width, height);
-      c.fillStyle = '#fff'; c.fillText(note, canvas.width / 2, fh - 12 - height / 2);
-      c.textAlign = 'left';
-    }
     return { canvas, parts, W, H, fw, full: W * 2 + GAP };
   }
 
@@ -258,7 +251,8 @@ const Sns = (() => {
       return img.complete && img.naturalWidth ? img : null;
     }
     function draw() {
-      view = compose(composed, source);
+      // 写真の高さを上げた分は、左右を切って縦長にする(2枚とも同じ。引き伸ばさない)
+      view = compose(composed, { ...source, crop: { ...crop, w: crop.w / (s.tall[s.size] || 1) } });
       render(canvas, s, view, bg, masks, picture);
       // 開いているタブのものがあるときは、仕上がりの上を指でなぞって動かせるようにする
       canvas.classList.toggle('masking', tab === 'mask' ? masks.length > 0 : tab === 'items' ? s.items.length > 0 : tab === 'text' && canvas.textBoxes.length > 0);
@@ -289,8 +283,14 @@ const Sns = (() => {
       return h('label', { class: 'field' }, label, input);
     };
 
+    // 写真の高さは、画像の形ごとに覚える
+    const tallInput = h('input', { type: 'range', min: 1, max: 2, step: 0.005, oninput: e => { s.tall[s.size] = +e.target.value; changed(); } });
+    const syncTall = () => { tallInput.value = s.tall[s.size] || 1; };
+    syncTall();
+
     const sizeButtons = Object.entries(SIZES).map(([id, [name]]) => h('button', { class: s.size === id ? 'on' : '', onclick: e => {
       s.size = id;
+      syncTall();
       sizeButtons.forEach(b => { b.className = ''; });
       e.target.className = 'on';
       changed();
@@ -559,7 +559,9 @@ const Sns = (() => {
           cropList),
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
-          slider('上下', s, 'y', 0.2, 0.8, 0.005),
+          h('label', { class: 'slider' }, h('span', {}, '高さ'), tallInput),
+          slider('上下の位置', s, 'y', 0.2, 0.8, 0.005),
+          h('p', { class: 'muted' }, '高さを上げると、写真の左右を切って縦長にします。顔の位置は上の「左右の位置」で合わせてください。'),
           h('label', { class: 'check' }, frameCheck, h('span', {}, '写真の枠を付ける')),
           h('div', { class: 'sns-frame' }, frameWidth, frameColor)))],
       items: ['画像', card('画像を重ねる',
