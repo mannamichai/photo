@@ -78,6 +78,10 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 .adjust-head > button { margin-left: auto; }
 .adjust-head ~ .card { margin-top: 12px; }
 /* 下の主な操作は中央に置き、調整欄との間に線を引く */
+.cmp-modes { justify-content: center; flex-wrap: nowrap; }
+/* 携帯でも3つが1行に収まるように、左右の余白を詰める */
+.cmp-modes button { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
+@media (max-width: 359px) { .cmp-modes button { padding-left: 6px; padding-right: 6px; font-size: 12px; letter-spacing: 0; } }
 .cmp-actions { justify-content: center; border-top: 1px solid var(--line); padding-top: 20px; }
 .cmp-page > .cmp-note { text-align: center; }
 

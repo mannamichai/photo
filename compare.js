@@ -254,7 +254,7 @@ const Compare = (() => {
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),
-      h('div', { class: 'row' }, ...modeBtns),
+      h('div', { class: 'row cmp-modes' }, ...modeBtns),
       // 下の調整をしている間も写真が見えるように、画面の上に残す
       h('div', { class: 'cmp-stage' }, frame, mixRow),
       h('div', { class: 'adjust-head' }, h('div', { class: 'tabs adjust-tabs', role: 'tablist' }, ...adjustTabs), resetBtn),
