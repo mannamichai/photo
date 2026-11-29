@@ -538,15 +538,18 @@ const Sns = (() => {
       draw();
     }
 
-    const page = h('div', { class: 'page' },
+    // 携帯は上から順に、広い画面は左に仕上がり、右にタブと設定を並べる
+    const page = h('div', { class: 'page sns-page' },
       h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('h1', {}, 'SNS投稿画像')),
-      h('div', { class: 'sns-stage' }, canvas, h('div', { class: 'sns-tabs', role: 'tablist' }, ...tabButtons)),
-      ...Object.values(panels).map(([, el]) => el),
-      h('p', { class: 'muted' }, '投稿する前に、隠す部分がしっかり隠れているか、ご本人の同意と医療広告のルールを確認してください。'),
-      h('button', { class: 'primary', onclick: () => canvas.toBlob(blob => {
-        if (!blob) return alert('画像を作れませんでした');
-        deliver(blob, filename).catch(e => alert(e.message));
-      }, 'image/jpeg', 0.92) }, '投稿画像をダウンロード'));
+      h('div', { class: 'sns-layout' },
+        h('div', { class: 'sns-stage' }, canvas, h('div', { class: 'sns-tabs', role: 'tablist' }, ...tabButtons)),
+        h('div', { class: 'sns-side' },
+          ...Object.values(panels).map(([, el]) => el),
+          h('p', { class: 'muted' }, '投稿する前に、隠す部分がしっかり隠れているか、ご本人の同意と医療広告のルールを確認してください。'),
+          h('button', { class: 'primary', onclick: () => canvas.toBlob(blob => {
+            if (!blob) return alert('画像を作れませんでした');
+            deliver(blob, filename).catch(e => alert(e.message));
+          }, 'image/jpeg', 0.92) }, '投稿画像をダウンロード'))));
     draw();
     renderTexts(); renderCrop(); renderMasks(); renderItems(); markDesign(); showTab(tab);
     root.append(page);

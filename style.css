@@ -15,9 +15,10 @@ header.hero h1 { font-size: clamp(42px, 12vw, 60px); line-height: 1; font-style:
 header.hero p { margin: 10px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .2em; }
 .hero-form { position: relative; margin: -72px 0 28px; padding: 20px; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 14px; box-shadow: 0 10px 30px rgba(60,35,20,.14); }
 .hero-form h2 { font-size: 18px; margin: 0 0 14px; }
-button, .btn { font: inherit; font-weight: 700; font-size: 14px; line-height: 1.4; color: inherit; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
-button.primary { border-style: dashed; border-radius: 999px; padding: 12px 32px; min-height: 52px; }
-button.primary:active:not(:disabled) { color: #fff; background: #000; }
+button, .btn { font: inherit; font-weight: 700; font-size: 14px; line-height: 1.4; color: inherit; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 10px 14px; cursor: pointer; min-height: 48px; }
+/* 主な操作はオレンジで塗る。形と高さは、ほかのボタンや入力欄と同じ */
+button.primary { color: #fff; background: #c8430f; border-color: #c8430f; padding-left: 24px; padding-right: 24px; }
+button.primary:active:not(:disabled) { background: #a2360b; border-color: #a2360b; }
 button.danger { color: #b42318; border-color: #b42318; }
 button.on { color: #fff; background: #000; border-color: #000; }
 button:disabled { opacity: .3; cursor: default; }
@@ -32,9 +33,12 @@ details.card summary { font-size: 15px; font-weight: 700; cursor: pointer; }
 details.card[open] { padding-bottom: 0; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > .grow { flex: 1; }
-.after-form { flex-wrap: nowrap; margin-bottom: 8px; }
+/* 時期の入力、アフターを撮る、比較する。広い画面は横1列、携帯は比較するを2段目に */
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions .after-form { flex: 1 1 280px; flex-wrap: nowrap; }
 .after-form .grow { min-width: 0; }
 .after-form button { flex: none; }
+@media (max-width: 559px) { .actions > button { flex: 1 0 100%; } }
 .muted { color: #555; font-size: 13px; line-height: 1.8; }
 .case { display: block; position: relative; width: 100%; text-align: left; border: 0; padding: 12px 36px 12px 14px; margin-bottom: 8px; }
 .case::after { content: "→"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); }
@@ -80,6 +84,11 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 .cam-panel button { padding: 6px 12px; min-height: 40px; font-size: 13px; }
 .slider { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
 .slider span:first-child { width: 8em; flex: none; }
+/* パソコンなどの広い画面では、調整のつまみを半分ほどの長さにして細かく合わせやすくする */
+@media (min-width: 700px) {
+  .slider { max-width: 420px; }
+  .cam-panel .slider, .cmp + .slider { margin-left: auto; margin-right: auto; }
+}
 .slider input { flex: 1; padding: 0; background: none; border: 0; min-height: 30px; }
 button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000; border: 1px solid #000; box-shadow: inset 0 0 0 5px #fff; padding: 0; }
 .cam-panel button.shutter { min-height: 72px; padding: 0; }
@@ -102,6 +111,16 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 .sns-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
 .sns-tabs button { min-height: 38px; padding: 4px 6px; font-size: 12px; border-color: transparent; }
 .sns-tabs button.on { color: #fff; background: #c8430f; border-color: #c8430f; }
+/* 広い画面: 左に仕上がりを固定し、右にタブを縦に並べて、その下に設定 */
+@media (min-width: 700px) {
+  .page.sns-page { max-width: 1100px; }
+  .sns-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
+  .sns-stage { display: contents; }
+  .sns-preview { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 16px; align-self: start; justify-self: center; max-height: calc(100vh - 32px); }
+  .sns-tabs { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; gap: 10px; margin: 0 0 24px; }
+  .sns-tabs button { min-height: 48px; font-size: 15px; }
+  .sns-side { grid-column: 2; grid-row: 2; }
+}
 .sns-preview.masking { touch-action: none; cursor: move; }
 .sns-text h3 { font-size: 14px; margin: 0 0 8px; }
 .sns-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }

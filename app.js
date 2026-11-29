@@ -150,8 +150,7 @@ const App = (() => {
       return { g, count: mine.length, el: h('div', { class: 'card' },
         title, rename,
         h('div', { class: 'thumbs' }, ...thumbs),
-        add,
-        h('div', { class: 'row' },
+        h('div', { class: 'actions' }, add,
           h('button', { class: 'primary', disabled: !(hasBefore && hasAfter), onclick: () => { reset(); Compare.open(root, { kase, angleId: g.id, onClose: () => detail(caseId) }); } }, '比較する'))) };
     });
 
