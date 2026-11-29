@@ -86,5 +86,16 @@ const Guides = (() => {
       `<g fill="none" stroke="#5ef2ff" stroke-width="1.1">${g.svg.replace(/<text /g, '<text fill="#5ef2ff" stroke="none" font-size="11" ')}</g></svg>`;
   }
   const byId = id => list.find(g => g.id === id) || list[0];
-  return { list, byId, overlay };
+  // ガイド線の調整値。s=大きさ、w=横幅の比率、x・y=画面に対する位置のずれ
+  const NEUTRAL = Object.freeze({ s: 1, w: 1, x: 0, y: 0 });
+  const LIMITS = { s: [0.5, 2], w: [0.7, 1.3], x: [-0.4, 0.4], y: [-0.4, 0.4] };
+  function clean(a) {
+    const out = { ...NEUTRAL };
+    for (const k in LIMITS) {
+      if (a && Number.isFinite(a[k])) out[k] = Math.max(LIMITS[k][0], Math.min(LIMITS[k][1], a[k]));
+    }
+    return out;
+  }
+
+  return { list, byId, overlay, NEUTRAL, LIMITS, clean };
 })();

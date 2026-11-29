@@ -44,13 +44,22 @@ const Compare = (() => {
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
     }
+    // ガイド線は、ビフォア撮影時に調整した大きさ・位置で重ねる
+    function paintGuide(c, dx = 0) {
+      const g = Guides.clean(before.guide);
+      c.save(); c.beginPath(); c.rect(dx, 0, W, H); c.clip();
+      c.translate(dx + W / 2 + g.x * W, H / 2 + g.y * H);
+      c.scale(g.s * g.w, g.s);
+      c.drawImage(guideImg, -W / 2, -H / 2, W, H);
+      c.restore();
+    }
     function draw() {
       if (!bBmp || !aBmp) return;
       canvas.width = mode === 'side' ? W * 2 + 12 : W;
       canvas.height = H;
       if (mode === 'side') {
         sideBySide(ctx);
-        if (showGuide && guideImg.complete) { ctx.drawImage(guideImg, 0, 0, W, H); ctx.drawImage(guideImg, W + 12, 0, W, H); }
+        if (showGuide && guideImg.complete) { paintGuide(ctx); paintGuide(ctx, W + 12); }
         return;
       }
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -68,7 +77,7 @@ const Compare = (() => {
         ctx.font = 'bold 44px sans-serif';
         label(ctx, 'AFTER', W - ctx.measureText('AFTER').width - 56);
       }
-      if (showGuide && guideImg.complete) ctx.drawImage(guideImg, 0, 0, W, H);
+      if (showGuide && guideImg.complete) paintGuide(ctx);
     }
 
     async function load() {

@@ -63,6 +63,11 @@ const Camera = (() => {
 
     let stream = null, tilt = null, zoom = (useRef && ref.zoom) || 1, facing = (useRef && ref.facing) || prefs.facing;
     let alive = true, timer = 0, startSeq = 0, countdown = 0, delay = 0;
+    // ガイド線の調整。アフターはビフォア撮影時と同じ、それ以外は角度ごとに前回の値
+    const guideKey = 'guide:' + angleId;
+    const stored = () => { try { return JSON.parse(localStorage.getItem(guideKey)); } catch { return null; } };
+    let adj = Guides.clean(useRef && ref.guide ? ref.guide : stored());
+    let adjusting = false;
 
     const video = h('video', { autoplay: true, playsinline: true, muted: true });
     video.muted = true;
@@ -202,7 +207,7 @@ const Camera = (() => {
 
     async function capture() {
       if (!stream || !video.videoWidth) return;
-      try { review(await save(video, cropRect(), { zoom, facing, tilt: tilt && { ...tilt } })); }
+      try { review(await save(video, cropRect(), { zoom, facing, tilt: tilt && { ...tilt }, guide: { ...adj } })); }
       catch (e) { alert(e.message); }
     }
     function shoot() {
@@ -225,7 +230,7 @@ const Camera = (() => {
         const a = gw / gh;
         let cw = bmp.width, ch = bmp.width / a;
         if (ch > bmp.height) { ch = bmp.height; cw = ch * a; }
-        review(await save(bmp, [(bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch], { imported: true }));
+        review(await save(bmp, [(bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch], { imported: true, guide: { ...adj } }));
       } catch (err) { alert('取り込めませんでした: ' + err.message); }
     } });
 
@@ -259,6 +264,72 @@ const Camera = (() => {
     const applyZoom = v => { zoom = v; video.style.transform = `scale(${v})`; };
     applyZoom(zoom);
 
+    // ガイド線の拡大・移動
+    const adjSliders = [];
+    function applyGuide() {
+      guideLayer.style.transform = `translate(${adj.x * 100}%, ${adj.y * 100}%) scale(${adj.s * adj.w}, ${adj.s})`;
+    }
+    function setGuide(next) {
+      adj = Guides.clean(next);
+      applyGuide();
+      adjSliders.forEach(sync => sync());
+      // アフターでの一時的な変更は、次のビフォア用の設定に残さない
+      if (!(useRef && ref.guide)) {
+        try { localStorage.setItem(guideKey, JSON.stringify(adj)); } catch { /* 保存できなくても撮影は続ける */ }
+      }
+    }
+    function guideSlider(label, key, fmt) {
+      const val = h('span', {});
+      const [min, max] = Guides.LIMITS[key];
+      const input = h('input', { type: 'range', min, max, step: 0.01, oninput: e => setGuide({ ...adj, [key]: +e.target.value }) });
+      const sync = () => { input.value = adj[key]; val.textContent = fmt(adj[key]); };
+      adjSliders.push(sync); sync();
+      return h('label', { class: 'slider' }, h('span', {}, label), input, val);
+    }
+    const percent = v => Math.round(v * 100) + '%';
+    const offset = v => String(Math.round(v * 100));
+    const adjustPanel = h('div', { hidden: true },
+      h('div', { class: 'muted' }, '画面を2本指で拡大・縮小、1本指で移動もできます'),
+      guideSlider('線の大きさ', 's', percent),
+      guideSlider('線の横幅', 'w', percent),
+      guideSlider('線の左右', 'x', offset),
+      guideSlider('線の上下', 'y', offset),
+      h('div', { class: 'row' }, h('button', { onclick: () => setGuide(Guides.NEUTRAL) }, '線を元に戻す')));
+    const adjustBtn = h('button', { onclick: () => {
+      adjusting = !adjusting;
+      adjustBtn.className = adjusting ? 'on' : '';
+      adjustBtn.textContent = adjusting ? '調整を終える' : '線を調整';
+      adjustPanel.hidden = !adjusting;
+      stageBox.classList.toggle('adjusting', adjusting);
+      pointers.clear();
+      if (adjusting && !prefs.guide) guideBtn.click();
+    } }, '線を調整');
+
+    // 指の操作は「線を調整」中だけ受け付ける(撮影中の誤操作を防ぐ)
+    const pointers = new Map();
+    stageBox.addEventListener('pointerdown', e => {
+      if (!adjusting) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stageBox.setPointerCapture(e.pointerId);
+    });
+    stageBox.addEventListener('pointermove', e => {
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
+      const now = { x: e.clientX, y: e.clientY };
+      const other = [...pointers].find(([id]) => id !== e.pointerId);
+      pointers.set(e.pointerId, now);
+      if (!other) {
+        setGuide({ ...adj, x: adj.x + (now.x - prev.x) / stageBox.clientWidth, y: adj.y + (now.y - prev.y) / stageBox.clientHeight });
+        return;
+      }
+      const o = other[1];
+      const before = Math.hypot(prev.x - o.x, prev.y - o.y), after = Math.hypot(now.x - o.x, now.y - o.y);
+      if (before > 10) setGuide({ ...adj, s: adj.s * after / before });
+    });
+    const release = e => pointers.delete(e.pointerId);
+    stageBox.addEventListener('pointerup', release);
+    stageBox.addEventListener('pointercancel', release);
+
     function close() {
       alive = false;
       clearInterval(timer); clearInterval(countdown);
@@ -272,6 +343,9 @@ const Camera = (() => {
     }
     const onVisible = () => { if (document.hidden) stop(); else start(); };
 
+    const guideBtn = toggle('ガイド線', 'guide', () => { guideLayer.hidden = !prefs.guide; });
+    applyGuide();
+
     const stageName = Stages.name(stage);
     root.replaceChildren(h('div', { class: 'cam' },
       h('div', { class: 'cam-top' },
@@ -281,8 +355,10 @@ const Camera = (() => {
       wrap, meters,
       h('div', { class: 'cam-panel' },
         h('div', { class: 'row' }, ghostBtn,
-          toggle('ガイド線', 'guide', () => { guideLayer.hidden = !prefs.guide; }),
-          toggle('マス目', 'grid', () => { gridLayer.hidden = !prefs.grid; })),
+          guideBtn,
+          toggle('マス目', 'grid', () => { gridLayer.hidden = !prefs.grid; }),
+          adjustBtn),
+        adjustPanel,
         refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
         slider('拡大', { min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
         h('div', { class: 'row' }, delayBtn, shutter,
