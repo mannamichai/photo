@@ -112,12 +112,14 @@ const Compare = (() => {
           slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
           slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
           slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
-          slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1))),
-        h('div', { class: 'row' }, h('button', { onclick: () => {
-          if (side === 'before') bAdj = { ...NONE }; else adj = { ...NONE };
-          syncSliders(); changed(side);
-        } }, '調整をリセット')));
+          slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1))));
     }
+    // 開いているタブの側だけを元に戻す
+    let adjusting = 'after';
+    const resetBtn = h('button', { onclick: () => {
+      if (adjusting === 'before') bAdj = { ...NONE }; else adj = { ...NONE };
+      syncSliders(); changed(adjusting);
+    } }, '調整をリセット');
     const mixInput = h('input', { type: 'range', min: 0, max: 1, step: 0.01, oninput: e => { mix = +e.target.value; draw(); } });
     mixInput.value = mix;
     const mixRow = h('label', { class: 'slider', hidden: true }, h('span', {}, 'B ⇔ A'), mixInput);
@@ -183,8 +185,9 @@ const Compare = (() => {
 
     // 位置の微調整は、BEFORE と AFTER をタブで切り替える
     const adjustPanels = { before: adjustCard('before', 'BEFORE'), after: adjustCard('after', 'AFTER') };
-    const adjustTabs = Object.keys(adjustPanels).map(side => h('button', { role: 'tab', 'data-side': side, onclick: () => showAdjust(side) }, side.toUpperCase()));
+    const adjustTabs = Object.keys(adjustPanels).map(side => h('button', { role: 'tab', 'data-side': side, onclick: () => showAdjust(side) }, `${side.toUpperCase()} を調整`));
     function showAdjust(side) {
+      adjusting = side;
       adjustTabs.forEach(b => {
         const on = b.dataset.side === side;
         b.className = on ? 'on' : ''; b.setAttribute('aria-selected', String(on));
@@ -205,12 +208,12 @@ const Compare = (() => {
       h('div', { class: 'row' }, ...modeBtns),
       // 下の調整をしている間も写真が見えるように、画面の上に残す
       h('div', { class: 'cmp-stage' }, frame, mixRow),
-      h('div', { class: 'tabs adjust-tabs', role: 'tablist' }, ...adjustTabs),
+      h('div', { class: 'adjust-head' }, h('div', { class: 'tabs adjust-tabs', role: 'tablist' }, ...adjustTabs), resetBtn),
       ...Object.values(adjustPanels),
-      h('div', { class: 'row' },
+      h('div', { class: 'row cmp-actions' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
-      h('p', { class: 'muted' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
+      h('p', { class: 'muted cmp-note' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
     await load();
     if (post) makePost();
   }

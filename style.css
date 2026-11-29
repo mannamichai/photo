@@ -68,9 +68,14 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 .tabs button:last-child { border-radius: 0 5px 5px 0; border-left: 0; }
 
 /* 比較画面の BEFORE・AFTER のタブ。選択中はオレンジ */
-.adjust-tabs { max-width: 420px; margin: 4px 0 0; }
+.adjust-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; }
+.adjust-tabs { flex: 1 1 260px; max-width: 420px; margin: 0; }
 .adjust-tabs button.on { background: #c8430f; border-color: #c8430f; }
-.adjust-tabs ~ .card { margin-top: 12px; }
+.adjust-head > button { margin-left: auto; }
+.adjust-head ~ .card { margin-top: 12px; }
+/* 下の主な操作は中央に置き、調整欄との間に線を引く */
+.cmp-actions { justify-content: center; border-top: 1px solid #000; padding-top: 20px; }
+.cmp-page > .cmp-note { text-align: center; }
 
 .adjust-grid { margin-bottom: 8px; }
 @media (min-width: 700px) {
