@@ -105,10 +105,12 @@ const Compare = (() => {
       };
       return h('div', { class: 'card' },
         h('h2', {}, `${title}の位置を微調整`),
-        slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
-        slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
-        slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
-        slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
+        // 広い画面では、左に大きさ・回転、右に左右・上下を並べる
+        h('div', { class: 'adjust-grid' },
+          slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
+          slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
+          slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
+          slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1))),
         h('div', { class: 'row' }, h('button', { onclick: () => {
           if (side === 'before') bAdj = { ...NONE }; else adj = { ...NONE };
           syncSliders(); changed(side);
@@ -122,8 +124,6 @@ const Compare = (() => {
       h('button', { class: m === mode ? 'on' : '', onclick: e => {
         mode = m; modeBtns.forEach(b => { b.className = ''; }); e.target.className = 'on';
         mixRow.hidden = m === 'side'; canvas.classList.toggle('swipe', m !== 'side');
-        // スライドと重ね合わせは1枚なので、左右に並べたときの1枚と同じ大きさ(高さ)で中央に出す
-        canvas.style.width = m === 'side' ? '' : `${W / (W * 2 + 12) * 100}%`;
         draw();
       } }, text));
 
@@ -178,17 +178,32 @@ const Compare = (() => {
         onClose: () => { page.hidden = false; } });
     }
 
-    root.replaceChildren(h('div', { class: 'page' },
+    // 位置の微調整は、BEFORE と AFTER をタブで切り替える
+    const adjustPanels = { before: adjustCard('before', 'BEFORE'), after: adjustCard('after', 'AFTER') };
+    const adjustTabs = Object.keys(adjustPanels).map(side => h('button', { role: 'tab', 'data-side': side, onclick: () => showAdjust(side) }, side.toUpperCase()));
+    function showAdjust(side) {
+      adjustTabs.forEach(b => {
+        const on = b.dataset.side === side;
+        b.className = on ? 'on' : ''; b.setAttribute('aria-selected', String(on));
+      });
+      for (const [key, panel] of Object.entries(adjustPanels)) panel.hidden = key !== side;
+    }
+    showAdjust('after');
+
+    // 写真の枠は左右に並べたときの形に固定する。スライドと重ね合わせも同じ高さになる
+    const frame = h('div', { class: 'cmp' }, canvas);
+    frame.style.setProperty('--ratio', (W * 2 + 12) / H);
+
+    root.replaceChildren(h('div', { class: 'page cmp-page' },
       h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),
       h('div', { class: 'row' }, ...modeBtns),
-      h('p', {}),
-      h('div', { class: 'cmp' }, canvas),
-      mixRow,
-      adjustCard('before', 'BEFORE'),
-      adjustCard('after', 'AFTER'),
+      // 下の調整をしている間も写真が見えるように、画面の上に残す
+      h('div', { class: 'cmp-stage' }, frame, mixRow),
+      h('div', { class: 'tabs adjust-tabs', role: 'tablist' }, ...adjustTabs),
+      ...Object.values(adjustPanels),
       h('div', { class: 'row' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
