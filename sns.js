@@ -7,7 +7,14 @@ const Sns = (() => {
     mincho: ['明朝体', '"Times New Roman", "Hiragino Mincho ProN", "Noto Serif JP", "Yu Mincho", serif']
   };
   const newText = y => ({ text: '', size: 56, color: '#000000', x: 0.5, y, font: 'gothic', band: false });
-  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, frame: false, texts: [newText(0.1), { ...newText(0.9), size: 40 }] });
+  // タイトルと下の文字の欄は常に表示する(消せるのは追加した文字だけ)
+  const FIXED = {
+    title: { name: 'タイトル', placeholder: 'タイトルを入力（改行できます）', make: () => ({ ...newText(0.1), role: 'title' }) },
+    bottom: { name: '下の文字', placeholder: '説明などを入力（改行できます）', make: () => ({ ...newText(0.9), size: 40, role: 'bottom' }) }
+  };
+  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, frame: false, texts: Object.values(FIXED).map(f => f.make()) });
+  // 背景デザインに合わせた色と書体
+  const inked = (t, design) => DESIGNS[design] ? { ...t, color: DESIGNS[design].ink, font: DESIGNS[design].font } : t;
 
   // 用意してある背景デザイン。画像ファイルを使わず、どの形でも合うように描く
   function gradient(c, W, H, ...colors) {
@@ -71,6 +78,15 @@ const Sns = (() => {
     const s = { ...defaults(), ...saved };
     if (!SIZES[s.size]) s.size = 'square';
     s.texts = (Array.isArray(s.texts) ? s.texts : []).map(t => ({ ...newText(0.5), ...t }));
+    for (const [role, f] of Object.entries(FIXED)) {
+      if (s.texts.some(t => t.role === role)) continue;
+      // 以前の保存内容は、上の文字をタイトル、下の文字を下の欄にする。無ければ空の欄を足す
+      const old = s.texts.find(t => !t.role && (role === 'title' ? t.y < 0.5 : t.y >= 0.5));
+      if (old) old.role = role;
+      else s.texts.push(inked(f.make(), s.design));
+    }
+    const order = t => t.role === 'title' ? 0 : t.role === 'bottom' ? 1 : 2;
+    s.texts.sort((a, b) => order(a) - order(b));
     return s;
   }
   // 前に作ったときの背景・文字を、次も使う
@@ -262,19 +278,20 @@ const Sns = (() => {
     const textList = h('div', {});
     function renderTexts() {
       textList.replaceChildren(...s.texts.map((t, i) => {
-        const area = h('textarea', { rows: 2, maxlength: 300, placeholder: '入れたい文字（改行できます）', oninput: e => { t.text = e.target.value; changed(); } });
+        const fixed = FIXED[t.role];
+        const area = h('textarea', { rows: 2, maxlength: 300, placeholder: fixed ? fixed.placeholder : '入れたい文字（改行できます）', oninput: e => { t.text = e.target.value; changed(); } });
         area.value = t.text;
         const font = h('select', { onchange: e => { t.font = e.target.value; changed(); } },
           ...Object.entries(FONTS).map(([id, [name]]) => h('option', { value: id }, name)));
         font.value = t.font;
         return h('div', { class: 'sns-text' },
-          h('label', { class: 'field' }, `文字 ${i + 1}`, area),
+          h('label', { class: 'field' }, fixed ? fixed.name : `追加の文字 ${i - 1}`, area),
           slider('大きさ', t, 'size', 20, 140, 1),
           slider('上下', t, 'y', 0.02, 0.98, 0.005),
           slider('左右', t, 'x', 0.05, 0.95, 0.005),
           h('div', { class: 'row' }, color('色', t, 'color'), h('label', { class: 'field grow' }, '書体', font)),
           h('div', { class: 'row' }, toggle('文字の下に帯', t, 'band'),
-            h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
+            fixed ? null : h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
       }));
     }
 
@@ -371,6 +388,8 @@ const Sns = (() => {
     const page = h('div', { class: 'page' },
       h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('h1', {}, 'SNS投稿画像')),
       h('div', { class: 'sns-stage' }, canvas),
+      h('div', { class: 'card' }, h('h2', {}, 'タイトル・文字'), textList,
+        h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加')),
       h('div', { class: 'card' }, h('h2', {}, 'テンプレート'),
         h('div', { class: 'row' }, h('div', { class: 'grow' }, list), useBtn, removeBtn),
         h('p', {}),
@@ -390,8 +409,6 @@ const Sns = (() => {
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。テンプレートには保存されません。'),
         maskList,
         h('div', { class: 'row' }, addMask('circle'), addMask('square'), addMask('mosaic'))),
-      h('div', { class: 'card' }, h('h2', {}, '文字'), textList,
-        h('button', { onclick: () => { s.texts.push(newText(0.5)); renderTexts(); changed(); } }, '文字を追加')),
       h('p', { class: 'muted' }, '投稿する前に、隠す部分がしっかり隠れているか、ご本人の同意と医療広告のルールを確認してください。'),
       h('button', { class: 'primary', onclick: () => canvas.toBlob(blob => {
         if (!blob) return alert('画像を作れませんでした');
