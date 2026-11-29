@@ -1,0 +1,61 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #111418; color: #eef1f4; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; }
+body { -webkit-tap-highlight-color: transparent; }
+#screen { min-height: 100%; }
+.page { max-width: 760px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+header h1 { font-size: 19px; margin: 0; flex: 1; overflow-wrap: anywhere; }
+button, .btn { font: inherit; color: inherit; background: #262d35; border: 1px solid #38424d; border-radius: 10px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+button.primary { background: #2f6fed; border-color: #2f6fed; font-weight: 700; }
+button.danger { color: #ff8a8a; }
+button.on { background: #1f7a54; border-color: #2aa56f; }
+button:disabled { opacity: .4; cursor: default; }
+input, select, textarea { font: inherit; font-size: 16px; color: inherit; background: #1b2128; border: 1px solid #38424d; border-radius: 10px; padding: 10px; width: 100%; min-height: 44px; }
+label.field { display: block; margin-bottom: 10px; font-size: 13px; color: #aab4be; }
+label.field > * { margin-top: 4px; color: #eef1f4; }
+.card { background: #1b2128; border: 1px solid #2b333c; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.card h2 { font-size: 15px; margin: 0 0 10px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > .grow { flex: 1; }
+.muted { color: #9aa5b0; font-size: 13px; }
+.case { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+.case strong { display: block; }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.thumb { flex: 0 0 104px; padding: 4px; text-align: center; font-size: 12px; }
+.thumb img { width: 100%; height: 120px; object-fit: contain; background: #000; border-radius: 6px; display: block; margin-bottom: 4px; }
+.thumb.empty .ph { height: 120px; display: flex; align-items: center; justify-content: center; border: 1px dashed #4a5663; border-radius: 6px; margin-bottom: 4px; font-size: 28px; color: #7d8894; }
+
+/* 撮影画面 */
+.cam { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; padding-top: env(safe-area-inset-top); }
+.cam-top { display: flex; gap: 8px; align-items: center; padding: 6px 10px; }
+.cam-top .title { flex: 1; font-size: 14px; font-weight: 700; }
+.stage-wrap { flex: 1; min-height: 120px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.stage { position: relative; overflow: hidden; background: #0a0a0a; }
+.stage video, .stage .layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage video { object-fit: cover; transform-origin: center; }
+.cam-msg { position: absolute; left: 12px; right: 12px; top: 40%; text-align: center; background: rgba(0,0,0,.75); padding: 12px; border-radius: 10px; font-size: 14px; }
+.meters { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 6px 8px; }
+.chip { font-size: 12px; padding: 4px 9px; border-radius: 99px; background: #262d35; }
+.chip.ok { background: #14603f; }
+.chip.ng { background: #8a4b0f; }
+.cam-panel { padding: 4px 10px calc(10px + env(safe-area-inset-bottom)); max-height: 44vh; overflow-y: auto; }
+.cam-panel .row { justify-content: center; margin-bottom: 6px; }
+.cam-panel button { padding: 6px 12px; min-height: 40px; font-size: 14px; }
+.slider { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
+.slider span:first-child { width: 6.5em; }
+.slider input { flex: 1; padding: 0; background: none; border: 0; min-height: 30px; }
+button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #fff; border: 5px solid #8c96a0; padding: 0; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .cam { flex-direction: row; flex-wrap: wrap; }
+  .cam-top { width: 100%; }
+  .stage-wrap { height: calc(100% - 100px); flex: 1 1 60%; }
+  .cam-panel { flex: 0 0 300px; max-height: calc(100% - 100px); }
+  .meters { order: 5; width: 100%; }
+}
+
+/* 比較画面 */
+.cmp { position: relative; background: #000; overflow: hidden; touch-action: none; border-radius: 10px; }
+.cmp canvas { display: block; width: 100%; height: auto; }
+dialog { background: #1b2128; color: inherit; border: 1px solid #38424d; border-radius: 14px; width: min(92vw, 460px); padding: 16px; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog img { width: 100%; max-height: 60vh; object-fit: contain; background: #000; }
