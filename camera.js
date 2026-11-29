@@ -79,7 +79,6 @@ const Camera = (() => {
     const wrap = h('div', { class: 'stage-wrap' }, stageBox, msg);
     const meters = h('div', { class: 'meters' });
 
-    guideLayer.innerHTML = Guides.overlay(angleId);
     gridLayer.innerHTML = `<svg viewBox="0 0 6 8" preserveAspectRatio="none" width="100%" height="100%">${[1, 2, 3, 4, 5].map(i => `<line x1="${i}" y1="0" x2="${i}" y2="8" stroke="#fff" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}${[1, 2, 3, 4, 5, 6, 7].map(i => `<line x1="0" y1="${i}" x2="6" y2="${i}" stroke="#fff" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
 
     let edgeCache = null;
@@ -266,8 +265,14 @@ const Camera = (() => {
 
     // ガイド線の拡大・移動
     const adjSliders = [];
+    let target = ''; // 空なら全体、それ以外は部位のid
+    const current = () => target ? adj.parts[target] || Guides.NEUTRAL : adj;
     function applyGuide() {
-      guideLayer.style.transform = `translate(${adj.x * 100}%, ${adj.y * 100}%) scale(${adj.s * adj.w}, ${adj.s})`;
+      guideLayer.innerHTML = Guides.overlay(angleId, adj, adjusting ? target : '');
+    }
+    // 選んでいる対象(全体か部位)の値を変える
+    function change(patch) {
+      setGuide(target ? { ...adj, parts: { ...adj.parts, [target]: { ...current(), ...patch } } } : { ...adj, ...patch });
     }
     function setGuide(next) {
       adj = Guides.clean(next);
@@ -281,20 +286,25 @@ const Camera = (() => {
     function guideSlider(label, key, fmt) {
       const val = h('span', {});
       const [min, max] = Guides.LIMITS[key];
-      const input = h('input', { type: 'range', min, max, step: 0.01, oninput: e => setGuide({ ...adj, [key]: +e.target.value }) });
-      const sync = () => { input.value = adj[key]; val.textContent = fmt(adj[key]); };
+      const input = h('input', { type: 'range', min, max, step: 0.01, oninput: e => change({ [key]: +e.target.value }) });
+      const sync = () => { input.value = current()[key]; val.textContent = fmt(current()[key]); };
       adjSliders.push(sync); sync();
       return h('label', { class: 'slider' }, h('span', {}, label), input, val);
     }
     const percent = v => Math.round(v * 100) + '%';
     const offset = v => String(Math.round(v * 100));
+    const targetSelect = h('select', { onchange: e => { target = e.target.value; setGuide(adj); } },
+      h('option', { value: '' }, '全体'), ...guide.parts.map(p => h('option', { value: p.id }, p.name)));
     const adjustPanel = h('div', { hidden: true },
+      h('label', { class: 'field' }, '動かす線（選んだ線は黄色になります）', targetSelect),
       h('div', { class: 'muted' }, '画面を2本指で拡大・縮小、1本指で移動もできます'),
       guideSlider('線の大きさ', 's', percent),
       guideSlider('線の横幅', 'w', percent),
       guideSlider('線の左右', 'x', offset),
       guideSlider('線の上下', 'y', offset),
-      h('div', { class: 'row' }, h('button', { onclick: () => setGuide(Guides.NEUTRAL) }, '線を元に戻す')));
+      h('div', { class: 'row' },
+        h('button', { onclick: () => change(Guides.NEUTRAL) }, '選んだ線を戻す'),
+        h('button', { onclick: () => setGuide(Guides.NEUTRAL) }, 'すべて戻す')));
     const adjustBtn = h('button', { onclick: () => {
       adjusting = !adjusting;
       adjustBtn.className = adjusting ? 'on' : '';
@@ -302,13 +312,20 @@ const Camera = (() => {
       adjustPanel.hidden = !adjusting;
       stageBox.classList.toggle('adjusting', adjusting);
       pointers.clear();
+      applyGuide();
       if (adjusting && !prefs.guide) guideBtn.click();
     } }, '線を調整');
 
-    // 指の操作は「線を調整」中だけ受け付ける(撮影中の誤操作を防ぐ)
+    // いつでも使える、ガイド全体の大きさ
+    const sizeVal = h('span', {});
+    const sizeInput = h('input', { type: 'range', min: Guides.LIMITS.s[0], max: Guides.LIMITS.s[1], step: 0.01, oninput: e => setGuide({ ...adj, s: +e.target.value }) });
+    const syncSize = () => { sizeInput.value = adj.s; sizeVal.textContent = percent(adj.s); };
+    adjSliders.push(syncSize); syncSize();
+    const sizeRow = h('label', { class: 'slider' }, h('span', {}, 'ガイドの大きさ'), sizeInput, sizeVal);
+
+    // 2本指の拡大はいつでも、1本指の移動は「線を調整」中だけ(撮影中の誤操作を防ぐ)
     const pointers = new Map();
     stageBox.addEventListener('pointerdown', e => {
-      if (!adjusting) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       stageBox.setPointerCapture(e.pointerId);
     });
@@ -319,12 +336,17 @@ const Camera = (() => {
       const other = [...pointers].find(([id]) => id !== e.pointerId);
       pointers.set(e.pointerId, now);
       if (!other) {
-        setGuide({ ...adj, x: adj.x + (now.x - prev.x) / stageBox.clientWidth, y: adj.y + (now.y - prev.y) / stageBox.clientHeight });
+        if (!adjusting) return;
+        // 部位は全体の拡大の内側にあるので、その分を割って指の動きに合わせる
+        const kx = target ? adj.s * adj.w : 1, ky = target ? adj.s : 1;
+        change({ x: current().x + (now.x - prev.x) / stageBox.clientWidth / kx, y: current().y + (now.y - prev.y) / stageBox.clientHeight / ky });
         return;
       }
       const o = other[1];
       const before = Math.hypot(prev.x - o.x, prev.y - o.y), after = Math.hypot(now.x - o.x, now.y - o.y);
-      if (before > 10) setGuide({ ...adj, s: adj.s * after / before });
+      if (before <= 10) return;
+      if (adjusting) change({ s: current().s * after / before });
+      else setGuide({ ...adj, s: adj.s * after / before });
     });
     const release = e => pointers.delete(e.pointerId);
     stageBox.addEventListener('pointerup', release);
@@ -360,7 +382,8 @@ const Camera = (() => {
           adjustBtn),
         adjustPanel,
         refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
-        slider('拡大', { min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
+        sizeRow,
+        slider('写真の拡大',{ min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
         h('div', { class: 'row' }, delayBtn, shutter,
           h('button', { onclick: () => { facing = prefs.facing = facing === 'environment' ? 'user' : 'environment'; start(); } }, 'カメラ切替')),
         h('div', { class: 'row' }, levelBtn))));

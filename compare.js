@@ -14,7 +14,6 @@ const Compare = (() => {
     const ctx = canvas.getContext('2d');
     const guideImg = new Image();
     guideImg.onload = () => draw();
-    guideImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Guides.overlay(angleId).replace('width="100%" height="100%"', `width="${W}" height="${H}"`));
 
     function paint(c, bmp, a, dx = 0) {
       const s = Math.max(W / bmp.width, H / bmp.height);
@@ -44,15 +43,11 @@ const Compare = (() => {
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
     }
-    // ガイド線は、ビフォア撮影時に調整した大きさ・位置で重ねる
-    function paintGuide(c, dx = 0) {
-      const g = Guides.clean(before.guide);
-      c.save(); c.beginPath(); c.rect(dx, 0, W, H); c.clip();
-      c.translate(dx + W / 2 + g.x * W, H / 2 + g.y * H);
-      c.scale(g.s * g.w, g.s);
-      c.drawImage(guideImg, -W / 2, -H / 2, W, H);
-      c.restore();
+    // ガイド線は、ビフォア撮影時に調整した形で重ねる
+    function loadGuide() {
+      guideImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Guides.overlay(angleId, before.guide).replace('width="100%" height="100%"', `width="${W}" height="${H}"`));
     }
+    const paintGuide = (c, dx = 0) => c.drawImage(guideImg, dx, 0, W, H);
     function draw() {
       if (!bBmp || !aBmp) return;
       canvas.width = mode === 'side' ? W * 2 + 12 : W;
@@ -82,6 +77,7 @@ const Compare = (() => {
 
     async function load() {
       const seq = ++loadSeq;
+      loadGuide();
       const [b, a] = await Promise.all([createImageBitmap(before.blob), createImageBitmap(after.blob)]);
       if (seq !== loadSeq) return;
       bBmp = b; aBmp = a;
