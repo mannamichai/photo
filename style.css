@@ -1,5 +1,5 @@
 /* 薄いグレーの背景に白い作業エリア。黒の文字と細い罫線で区切る。外部のフォントは読み込まない */
-:root { --bg: #eaebef; --panel: #fff; }
+:root { --bg: #eaebef; --panel: #fff; --accent: #dd6c42; --accent-dark: #c45a33; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: #000; color-scheme: light; accent-color: #000; font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif; font-weight: 500; }
@@ -13,15 +13,18 @@ header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
 header h1 { font-size: 26px; line-height: 1.2; margin: 0; flex: 1; overflow-wrap: anywhere; }
 /* トップ: 画面の幅いっぱいの画像に題字を置き、新しい症例の欄を下側に重ねる */
 #screen { overflow-x: clip; }
-header.hero { display: block; height: calc(230px + env(safe-area-inset-top)); margin: calc(-20px - env(safe-area-inset-top)) calc(50% - 50vw) 0; padding: calc(34px + env(safe-area-inset-top)) 20px 0; background: url(hero.svg) center / cover no-repeat; text-align: center; }
-header.hero h1 { font-size: clamp(42px, 12vw, 60px); line-height: 1; font-style: italic; letter-spacing: -.02em; }
+header.hero { position: relative; display: block; height: calc(300px + env(safe-area-inset-top)); margin: calc(-20px - env(safe-area-inset-top)) calc(50% - 50vw) 0; padding: calc(40px + env(safe-area-inset-top)) 20px 0; background: url(hero.svg) center / cover no-repeat; text-align: center; }
+/* 大きな斜体の題字を2行にして、行の間に画面の端から端まで細い線を引く */
+header.hero h1 { font-size: 62px; line-height: 64px; font-style: italic; letter-spacing: -.02em; }
+header.hero h1 span { display: block; }
+header.hero::after { content: ""; position: absolute; left: 0; right: 0; top: calc(104px + env(safe-area-inset-top)); height: 1px; background: #222; }
 header.hero p { margin: 10px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .2em; }
 .hero-form { position: relative; margin: -72px 0 28px; padding: 20px; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 14px; box-shadow: 0 10px 30px rgba(60,35,20,.14); }
 .hero-form h2 { font-size: 18px; margin: 0 0 14px; }
 button, .btn { font: inherit; font-weight: 700; font-size: 14px; line-height: 1.4; color: inherit; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 10px 14px; cursor: pointer; min-height: 48px; }
 /* 主な操作はオレンジで塗る。形と高さは、ほかのボタンや入力欄と同じ */
-button.primary { color: #fff; background: #c8430f; border-color: #c8430f; padding-left: 24px; padding-right: 24px; }
-button.primary:active:not(:disabled) { background: #a2360b; border-color: #a2360b; }
+button.primary { color: #fff; background: var(--accent); border-color: var(--accent); padding-left: 24px; padding-right: 24px; }
+button.primary:active:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.danger { color: #b42318; border-color: #b42318; }
 button.on { color: #fff; background: #000; border-color: #000; }
 button:disabled { opacity: .3; cursor: default; }
@@ -57,7 +60,7 @@ header.case-head > button { padding: 8px 10px; }
 header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 .groups { display: flex; gap: 12px; margin-left: auto; }
 .groups button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; min-height: 56px; padding: 4px 2px; border-color: transparent; border-radius: 8px; font-size: 11px; }
-.groups button.on { color: #fff; background: #c8430f; border-color: #c8430f; }
+.groups button.on { color: #fff; background: var(--accent); border-color: var(--accent); }
 .groups .icon svg { display: block; width: 30px; height: 30px; }
 .groups small { position: absolute; top: -6px; right: -4px; min-width: 20px; padding: 0 4px; border-radius: 10px; background: #000; color: #fff; font-size: 10px; line-height: 18px; }
 
@@ -70,7 +73,7 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 /* 比較画面の BEFORE・AFTER のタブ。選択中はオレンジ */
 .adjust-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; }
 .adjust-tabs { flex: 1 1 260px; max-width: 420px; margin: 0; }
-.adjust-tabs button.on { background: #c8430f; border-color: #c8430f; }
+.adjust-tabs button.on { background: var(--accent); border-color: var(--accent); }
 .adjust-head > button { margin-left: auto; }
 .adjust-head ~ .card { margin-top: 12px; }
 /* 下の主な操作は中央に置き、調整欄との間に線を引く */
@@ -140,7 +143,7 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 .sns-preview { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto; border: 1px solid #000; }
 .sns-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .sns-tabs button { min-height: 38px; padding: 4px 6px; font-size: 12px; border-color: transparent; }
-.sns-tabs button.on { color: #fff; background: #c8430f; border-color: #c8430f; }
+.sns-tabs button.on { color: #fff; background: var(--accent); border-color: var(--accent); }
 /* 広い画面: 左に仕上がりを固定し、右にタブを横1列に並べて、その下に設定 */
 @media (min-width: 700px) {
   .page.sns-page { max-width: min(1100px, calc(100% - 32px)); }
@@ -151,27 +154,45 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
   .sns-tabs button { min-height: 48px; font-size: 15px; }
   .sns-side { grid-column: 2; grid-row: 2; }
 }
+/* 文字の設定が左右に並ぶように、幅に余裕があれば右の列を広くする */
+@media (min-width: 840px) {
+  .sns-layout { grid-template-columns: minmax(0, 1fr) minmax(400px, 1.2fr); }
+}
 .sns-preview.masking { touch-action: none; cursor: move; }
 .sns-text h3 { font-size: 14px; margin: 0 0 8px; }
-/* 文字の設定: 左につまみ、右に色・段落・書体 */
-.sns-textrow { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-start; margin-bottom: 4px; }
-.sns-bars { flex: 1 1 200px; max-width: 360px; }
+/* 文字の設定: 左に短いつまみ、右に色・段落・書体。欄が狭い(携帯)ときだけ縦に並べる */
+.sns-text { container-type: inline-size; }
+.sns-textrow { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
 .sns-bars .slider { margin-bottom: 14px; }
-.sns-textrow .slider span:first-child { width: 4em; }
-.sns-style { flex: 1 1 200px; max-width: 300px; }
-.sns-style .row { margin: 0 0 10px; gap: 14px; }
+.sns-textrow .slider span:first-child { width: 3.8em; }
+.sns-style .row { flex-wrap: nowrap; margin: 0 0 10px; gap: 12px; }
 .sns-style label.field { display: flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
 .sns-style label.field > * { margin-top: 0; }
-.sns-style input[type="color"] { width: 56px; }
+.sns-style input[type="color"] { width: 48px; }
+@container (min-width: 380px) {
+  .sns-textrow { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .sns-bars { flex: 1 1 0; min-width: 0; max-width: 280px; }
+  .sns-style { flex: none; }
+}
+/* 四角・画像の設定の下の行: 色、重ねる場所、削除 */
+.sns-itemrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 8px; }
+.sns-itemrow label.field { display: flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }
+.sns-itemrow label.field > * { margin-top: 0; }
+.sns-itemrow input[type="color"] { width: 64px; }
+.sns-itemrow select { width: auto; min-width: 150px; }
 .sns-align { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
 .sns-align .tabs { margin: 0; }
-.sns-align .tabs button { flex: none; width: 44px; padding: 8px; }
+.sns-align .tabs button { flex: none; width: 38px; padding: 6px; }
 .sns-align .tabs button:not(:first-child) { border-left: 0; }
-.sns-align .tabs button.on { background: #c8430f; border-color: #c8430f; }
+.sns-align .tabs button.on { background: var(--accent); border-color: var(--accent); }
 .sns-align svg { display: block; width: 100%; height: 22px; }
 .sns-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .sns-design { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; font-size: 11px; border-color: transparent; }
 .sns-design canvas { width: 100%; height: auto; border-radius: 3px; }
+.sns-solid { position: relative; display: flex; }
+.sns-solid .sns-design { width: 100%; }
+/* 色を選ぶ部品は見せず、見本の位置に置く(色の画面がその近くに開く) */
+.sns-solid-input { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .sns-design.chosen { border: 3px solid #000; padding: 4px; }
 .sns-text { border-bottom: 1px solid #999; margin-bottom: 18px; padding-bottom: 14px; }
 .sns-text .row { margin-top: 10px; }

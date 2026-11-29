@@ -132,14 +132,60 @@ const Sns = (() => {
     c.restore();
     return { x: left, y: top - gap / 2, w: width, h: gap * lines.length }; // 指で動かすときの範囲
   }
+  // 画像の背景を透明にする。四隅の色を背景とみなし、strength 以内の近い色を消す。
+  // 通常は端からつながっている部分だけ。inner なら内側の同じ色も消す
+  const cuts = new Map();
+  function cutout(img, strength, inner) {
+    const key = `${strength}|${inner}|${img.src}`;
+    if (cuts.has(key)) return cuts.get(key);
+    const canvas = document.createElement('canvas');
+    const w = canvas.width = img.width, height = canvas.height = img.height;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    c.drawImage(img, 0, 0);
+    const data = c.getImageData(0, 0, w, height), d = data.data, total = w * height;
+    const corners = [0, w - 1, total - w, total - 1].filter(p => d[p * 4 + 3] > 0).map(p => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
+    const near = p => {
+      let best = Infinity;
+      for (const [r, g, b] of corners) best = Math.min(best, Math.hypot(d[p * 4] - r, d[p * 4 + 1] - g, d[p * 4 + 2] - b));
+      return best;
+    };
+    const gone = new Uint8Array(total), stack = [];
+    const visit = p => { if (!gone[p] && (d[p * 4 + 3] === 0 || near(p) <= strength)) { gone[p] = 1; stack.push(p); } };
+    if (inner) for (let p = 0; p < total; p++) visit(p);
+    else {
+      for (let x = 0; x < w; x++) { visit(x); visit(total - w + x); }
+      for (let y = 0; y < height; y++) { visit(y * w); visit(y * w + w - 1); }
+      while (stack.length) {
+        const p = stack.pop(), x = p % w;
+        if (x > 0) visit(p - 1);
+        if (x < w - 1) visit(p + 1);
+        if (p >= w) visit(p - w);
+        if (p < total - w) visit(p + w);
+      }
+    }
+    for (let p = 0; p < total; p++) {
+      if (gone[p]) { d[p * 4 + 3] = 0; continue; }
+      // 消した部分に接する、背景に近い色の点は半透明にして、ふちをなじませる
+      const x = p % w;
+      if (!((x > 0 && gone[p - 1]) || (x < w - 1 && gone[p + 1]) || (p >= w && gone[p - w]) || (p < total - w && gone[p + w]))) continue;
+      const far = near(p);
+      if (far < strength * 2) d[p * 4 + 3] = Math.round(d[p * 4 + 3] * (far - strength) / strength);
+    }
+    c.putImageData(data, 0, 0);
+    if (cuts.size >= 8) cuts.delete(cuts.keys().next().value);
+    cuts.set(key, canvas);
+    return canvas;
+  }
+
   // 重ねる四角と画像。位置と大きさは仕上がりに対する割合
   function itemRect(it, W, H, img) {
     const w = W * it.w, height = it.kind === 'rect' ? H * it.h : img ? w * img.height / img.width : w;
     return { x: W * it.x - w / 2, y: H * it.y - height / 2, w, h: height };
   }
   function drawItem(c, it, W, H, picture) {
-    const img = it.kind === 'image' ? picture(it.src) : null;
+    let img = it.kind === 'image' ? picture(it.src) : null;
     if (it.kind === 'image' && !img) return;
+    if (img && it.cut) img = cutout(img, it.strength || 40, !!it.inner);
     const a = itemRect(it, W, H, img);
     c.save(); c.globalAlpha = it.opacity;
     if (img) c.drawImage(img, a.x, a.y, a.w, a.h);
@@ -305,7 +351,7 @@ const Sns = (() => {
         loadBg(); store(s);
       } catch (err) { alert('背景画像を読み込めませんでした: ' + err.message); }
     } });
-    const removeBg = h('button', { disabled: !s.bg, onclick: () => { s.bg = ''; removeBg.disabled = true; loadBg(); store(s); } }, '背景画像を外す');
+    const removeBg = h('button', { disabled: !s.bg, onclick: () => { s.bg = ''; removeBg.disabled = true; markDesign(); loadBg(); store(s); } }, '背景画像を外す');
 
     // 背景デザインの見本。まだ入力も色・書体の選択もしていない文字欄だけ、読みやすい色と書体にする
     const designButtons = Object.entries(DESIGNS).map(([id, d]) => {
@@ -318,9 +364,26 @@ const Sns = (() => {
         markDesign(); renderTexts(); loadBg(); changed();
       } }, sample, h('span', {}, d.name));
     });
+    // 見本の最後は1色の背景。押すとその色にして、色を選ぶ画面を開く
+    const solidSample = h('canvas', { width: 216, height: 216, 'aria-hidden': 'true' });
+    function paintSolid() {
+      const c = solidSample.getContext('2d');
+      c.fillStyle = s.color; c.fillRect(0, 0, 216, 216);
+      c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 2; c.strokeRect(1, 1, 214, 214);
+    }
+    function useSolid() {
+      s.design = ''; s.bg = ''; removeBg.disabled = true;
+      paintSolid(); markDesign(); loadBg(); changed();
+    }
+    const solidInput = h('input', { type: 'color', class: 'sns-solid-input', tabindex: -1, 'aria-hidden': 'true', oninput: e => { s.color = e.target.value; useSolid(); } });
+    solidInput.value = s.color;
+    const solidButton = h('button', { class: 'sns-design', 'data-design': 'solid', onclick: () => { useSolid(); solidInput.click(); } },
+      solidSample, h('span', {}, '背景を一色にする'));
+    paintSolid();
+    const solidTile = h('div', { class: 'sns-solid' }, solidButton, solidInput);
     function markDesign() {
-      designButtons.forEach(b => {
-        const on = b.dataset.design === s.design;
+      [...designButtons, solidButton].forEach(b => {
+        const on = b === solidButton ? !s.design && !s.bg : b.dataset.design === s.design;
         b.classList.toggle('chosen', on); b.setAttribute('aria-pressed', String(on));
       });
     }
@@ -430,9 +493,16 @@ const Sns = (() => {
           slider('左右', it, 'x', 0, 1, 0.002),
           slider('上下', it, 'y', 0, 1, 0.002),
           slider('濃さ', it, 'opacity', 0.1, 1, 0.01),
-          rect ? color('色', it, 'color') : null,
-          h('label', { class: 'field' }, '重ねる場所', layer),
-          h('button', { class: 'danger', onclick: () => { s.items.splice(i, 1); renderItems(); changed(); } }, '削除'));
+          // 画像だけ: 背景を透明にする
+          rect ? null : h('div', { class: 'row' },
+            h('button', { class: it.cut ? 'on' : '', 'aria-pressed': String(!!it.cut), onclick: () => { it.cut = !it.cut; renderItems(); changed(); } }, '背景を透明にする'),
+            it.cut ? h('button', { class: it.inner ? 'on' : '', 'aria-pressed': String(!!it.inner), onclick: () => { it.inner = !it.inner; renderItems(); changed(); } }, '内側の同じ色も透明') : null),
+          !rect && it.cut ? slider('透明の強さ', Object.assign(it, { strength: it.strength || 40 }), 'strength', 5, 150, 1) : null,
+          // 色・重ねる場所・削除は1行に並べる(狭い画面では折り返す)
+          h('div', { class: 'sns-itemrow' },
+            rect ? color('色', it, 'color') : null,
+            h('label', { class: 'field' }, '重ねる場所', layer),
+            h('button', { class: 'danger', onclick: () => { s.items.splice(i, 1); renderItems(); changed(); } }, '削除')));
       }));
     }
     const addRect = h('button', { onclick: () => {
@@ -506,9 +576,6 @@ const Sns = (() => {
     canvas.addEventListener('pointerup', drop);
     canvas.addEventListener('pointercancel', drop);
 
-    // 色を選んだら、デザインと画像を外してその色にする
-    const colorField = color('背景を1色にする', s, 'color');
-    colorField.querySelector('input').addEventListener('input', () => { s.design = ''; s.bg = ''; removeBg.disabled = true; markDesign(); loadBg(); changed(); });
 
     // 枠の太さや色を触ったら、枠を付けた状態にする
     const frameWidth = slider('枠の太さ', s, 'frameWidth', 2, 60, 1), frameColor = color('枠の色', s, 'frameColor');
@@ -526,10 +593,9 @@ const Sns = (() => {
       back: ['背景', h('div', {},
         card('画像の形', h('div', { class: 'row' }, ...sizeButtons)),
         card('背景',
-          h('div', { class: 'sns-designs' }, ...designButtons),
+          h('div', { class: 'sns-designs' }, ...designButtons, solidTile),
           h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
-          h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput),
-          h('p', {}), colorField))],
+          h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput)))],
       text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '仕上がりの上で、指で動かせます。'), textList,
         h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加'))],
       items: ['画像', card('画像を重ねる',

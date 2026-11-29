@@ -1,32 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice">
-  <!-- トップの背景。流れるオレンジの波(このアプリ用に作成) -->
+  <!-- トップの背景。斜めに伸びる帯と、大きく払うオレンジの曲線(このアプリ用に作成) -->
   <defs>
-    <linearGradient id="main" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="720" y2="0">
-      <stop offset="0" stop-color="#c8430f"/>
-      <stop offset=".3" stop-color="#ee8a5c"/>
-      <stop offset=".52" stop-color="#f6cdb4"/>
-      <stop offset=".76" stop-color="#ee8f60"/>
-      <stop offset="1" stop-color="#d24a12"/>
+    <linearGradient id="slant" gradientUnits="userSpaceOnUse" x1="190" y1="360" x2="500" y2="-20">
+      <stop offset="0" stop-color="#b9aaa8"/>
+      <stop offset=".38" stop-color="#efc4b1"/>
+      <stop offset=".7" stop-color="#f1a183"/>
+      <stop offset="1" stop-color="#e98a68"/>
     </linearGradient>
-    <linearGradient id="soft" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="720" y2="0">
-      <stop offset="0" stop-color="#f4bd9d"/>
-      <stop offset=".5" stop-color="#e86f38"/>
-      <stop offset="1" stop-color="#f6c9ae"/>
+    <linearGradient id="sweep" gradientUnits="userSpaceOnUse" x1="410" y1="60" x2="810" y2="150">
+      <stop offset="0" stop-color="#f3b9a2"/>
+      <stop offset=".45" stop-color="#ee9068"/>
+      <stop offset="1" stop-color="#e8703f"/>
     </linearGradient>
     <!-- 下に向かって消えて、後ろの色になじむ -->
     <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset=".66" stop-color="#fff"/>
-      <stop offset=".98" stop-color="#000"/>
+      <stop offset=".74" stop-color="#fff"/>
+      <stop offset="1" stop-color="#000"/>
     </linearGradient>
     <mask id="soften"><rect width="800" height="340" fill="url(#fade)"/></mask>
   </defs>
   <g mask="url(#soften)">
-  <!-- 奥の波 -->
-  <path d="M-80 96 C20 6 130 6 235 78 S440 168 545 82 S740 -14 880 64" fill="none" stroke="url(#soft)" stroke-width="52" stroke-opacity=".5"/>
-  <!-- 手前の波 -->
-  <path d="M-80 232 C30 108 150 104 265 178 S470 268 580 168 S760 72 880 140" fill="none" stroke="url(#main)" stroke-width="86"/>
-  <!-- 細い線の波 -->
-  <path d="M-80 292 C30 172 150 166 265 240 S470 330 580 230 S760 134 880 202" fill="none" stroke="#d9602a" stroke-opacity=".55" stroke-width="3"/>
-  <path d="M-80 186 C30 62 150 58 265 132 S470 222 580 122 S760 26 880 94" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2"/>
+    <!-- 左下から右上へ伸びる帯 -->
+    <path d="M90 370 L300 118 C354 52 384 14 398 -20 L526 -20 C516 50 472 118 418 184 L286 370 Z" fill="url(#slant)"/>
+    <!-- 上から下りて、右へ払う曲線 -->
+    <path d="M436 -20 L522 -20 C534 34 482 74 480 128 C478 178 515 202 580 195 C668 185 752 122 840 46 L840 214 C756 282 662 322 566 314 C452 304 386 238 388 156 C389 88 424 42 436 -20 Z" fill="url(#sweep)" fill-opacity=".9"/>
   </g>
 </svg>
