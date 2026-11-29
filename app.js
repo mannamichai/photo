@@ -69,27 +69,25 @@ const App = (() => {
     reset();
     const cases = (await DB.cases()).sort((a, b) => b.createdAt - a.createdAt);
     const list = h('div', {});
-    const search = h('input', { type: 'search', placeholder: 'ID・施術名で探す', oninput: () => render() });
+    const search = h('input', { type: 'search', placeholder: '患者IDで探す', oninput: () => render() });
     function render() {
       const q = search.value.trim().toLowerCase();
-      const hit = cases.filter(c => `${c.code} ${c.procedure}`.toLowerCase().includes(q));
+      const hit = cases.filter(c => c.code.toLowerCase().includes(q));
       list.replaceChildren(...hit.map(c => h('button', { class: 'case', onclick: () => detail(c.id) },
-        h('strong', {}, c.code), h('span', { class: 'muted' }, `${c.procedure || '施術名なし'} ・ 登録 ${formatDate(c.createdAt)}`))),
+        h('strong', {}, c.code), h('span', { class: 'muted' }, `登録 ${formatDate(c.createdAt)}`))),
         ...(hit.length ? [] : [h('p', { class: 'muted' }, cases.length ? '該当する症例がありません' : 'まだ症例がありません。上で追加してください。')]));
     }
     const code = h('input', { placeholder: '例: A-0001', maxlength: 40, required: true });
-    const proc = h('input', { placeholder: '例: 二重埋没', maxlength: 80 });
     const form = h('form', { class: 'card', onsubmit: async e => {
       e.preventDefault();
       const value = code.value.trim();
       if (!value) return;
-      if (cases.some(c => c.code === value)) return alert('同じ患者IDの症例があります。施術が違う場合は A-0001-2 のように分けてください。');
-      const c = { id: uid(), code: value, procedure: proc.value.trim(), memo: '', consent: false, createdAt: Date.now() };
+      if (cases.some(c => c.code === value)) return alert('同じ患者IDの症例があります。別の症例にする場合は A-0001-2 のように分けてください。');
+      const c = { id: uid(), code: value, memo: '', consent: false, createdAt: Date.now() };
       await DB.putCase(c); detail(c.id);
     } },
       h('h2', {}, '新しい症例'),
       h('label', { class: 'field' }, '患者ID（氏名は入れない）', code),
-      h('label', { class: 'field' }, '施術名', proc),
       h('button', { class: 'primary', type: 'submit' }, '追加する'));
     const restoreInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => {
       const f = e.target.files[0]; e.target.value = '';
@@ -173,16 +171,14 @@ const App = (() => {
       return h('details', { class: 'card', open: !taken.length && name === '顔' }, h('summary', {}, `${name}の角度を追加（${rest.length}）`), h('p', {}), ...rest.map(a => a.el));
     });
 
-    const procInput = h('input', { maxlength: 80 }); procInput.value = kase.procedure;
     const memo = h('textarea', { rows: 3, maxlength: 2000, placeholder: '照明の位置、撮影距離、立ち位置など' }); memo.value = kase.memo || '';
     const consent = h('input', { type: 'checkbox', style: 'width:auto;min-height:0;margin-right:8px' }); consent.checked = !!kase.consent;
-    const persist = () => { Object.assign(kase, { procedure: procInput.value.trim(), memo: memo.value, consent: consent.checked }); DB.putCase(kase).catch(e => alert(e.message)); };
-    [procInput, memo, consent].forEach(el => el.addEventListener('change', persist));
+    const persist = () => { Object.assign(kase, { memo: memo.value, consent: consent.checked }); DB.putCase(kase).catch(e => alert(e.message)); };
+    [memo, consent].forEach(el => el.addEventListener('change', persist));
 
     root.replaceChildren(h('div', { class: 'page' },
       h('header', {}, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code)),
       h('div', { class: 'card' },
-        h('label', { class: 'field' }, '施術名', procInput),
         h('label', { class: 'field' }, '撮影条件メモ', memo),
         h('label', {}, consent, '写真撮影・利用の同意を確認した')),
       Drive.panel(caseId),
