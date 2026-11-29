@@ -259,7 +259,7 @@ const Compare = (() => {
     frame.style.setProperty('--ratio', (W * 2 + 12) / H);
 
     root.replaceChildren(h('div', { class: 'page cmp-page' },
-      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('button', { onclick: goHome }, 'TOP'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
+      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('button', { class: 'top-btn', onclick: goHome }, 'TOP'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),

@@ -226,7 +226,7 @@ const App = (() => {
     showGroup();
 
     root.replaceChildren(h('div', { class: 'page' },
-      h('header', { class: 'case-head' }, h('button', { onclick: home }, 'TOP'), h('h1', {}, kase.code),
+      h('header', { class: 'case-head' }, h('button', { class: 'top-btn', onclick: home }, 'TOP'), h('h1', {}, kase.code),
         h('div', { class: 'groups', role: 'tablist' }, ...tabs)),
       Drive.panel(caseId), shown,
       h('datalist', { id: 'stage-names' }, ...[...new Set(photos.map(p => p.stage).filter(s => s !== 'before'))].map(s => h('option', { value: Stages.name(s) }))),

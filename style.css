@@ -23,6 +23,8 @@ header.hero .sub { font-size: 15px; font-weight: 500; letter-spacing: .4em; text
 button, .btn { font: inherit; font-weight: 500; letter-spacing: .06em; font-size: 14px; line-height: 1.4; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; min-height: 48px; }
 /* 主な操作は青で塗る。形と高さは、ほかのボタンや入力欄と同じ */
 button.primary { color: #fff; background: var(--accent); border-color: var(--accent); padding-left: 24px; padding-right: 24px; }
+/* TOPボタンは淡いグレーで塗り、太い文字にする */
+button.top-btn { background: var(--bg); border-color: var(--bg); font-weight: 800; }
 button.primary:active:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.danger { color: #b42318; border-color: #b42318; }
 button.on { color: #fff; background: var(--accent); border-color: var(--accent); }

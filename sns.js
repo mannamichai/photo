@@ -655,7 +655,7 @@ const Sns = (() => {
 
     // 携帯は上から順に、広い画面は左に仕上がり、右にタブと設定を並べる
     const page = h('div', { class: 'page sns-page' },
-      h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('button', { onclick: () => { clearTimeout(saveTimer); store(s); onHome(); } }, 'TOP'), h('h1', {}, 'SNS投稿画像')),
+      h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('button', { class: 'top-btn', onclick: () => { clearTimeout(saveTimer); store(s); onHome(); } }, 'TOP'), h('h1', {}, 'SNS投稿画像')),
       h('div', { class: 'sns-layout' },
         h('div', { class: 'sns-stage' }, canvas, h('div', { class: 'sns-tabs', role: 'tablist' }, ...tabButtons)),
         h('div', { class: 'sns-side' },
