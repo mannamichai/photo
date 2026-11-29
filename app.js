@@ -57,7 +57,7 @@ const App = (() => {
         ...(hit.length ? [] : [h('p', { class: 'muted' }, cases.length ? '該当する症例がありません' : 'まだ症例がありません。上で追加してください。')]));
     }
     const code = h('input', { placeholder: '例: A-0001', maxlength: 40, required: true });
-    const form = h('form', { class: 'card', onsubmit: async e => {
+    const form = h('form', { class: 'hero-form', onsubmit: async e => {
       e.preventDefault();
       const value = code.value.trim();
       if (!value) return;

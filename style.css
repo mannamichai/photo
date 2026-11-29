@@ -8,9 +8,13 @@ body { -webkit-tap-highlight-color: transparent; line-height: 1.6; }
 .page { max-width: 760px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 20px calc(48px + env(safe-area-inset-bottom)); }
 header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
 header h1 { font-size: 26px; line-height: 1.2; margin: 0; flex: 1; overflow-wrap: anywhere; }
-header.hero { display: block; margin: 20px 0 44px; }
-header.hero h1 { font-size: 44px; line-height: 1; letter-spacing: -.02em; }
-header.hero p { margin: 14px 0 0; font-size: 13px; font-weight: 700; }
+/* トップ: 画面の幅いっぱいの画像に題字を置き、新しい症例の欄を下側に重ねる */
+#screen { overflow-x: clip; }
+header.hero { display: block; height: calc(230px + env(safe-area-inset-top)); margin: calc(-20px - env(safe-area-inset-top)) calc(50% - 50vw) 0; padding: calc(34px + env(safe-area-inset-top)) 20px 0; background: url(hero.svg) center / cover no-repeat; text-align: center; }
+header.hero h1 { font-size: clamp(42px, 12vw, 60px); line-height: 1; font-style: italic; letter-spacing: -.02em; }
+header.hero p { margin: 10px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .2em; }
+.hero-form { position: relative; margin: -72px 0 28px; padding: 20px; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 14px; box-shadow: 0 10px 30px rgba(60,35,20,.14); }
+.hero-form h2 { font-size: 18px; margin: 0 0 14px; }
 button, .btn { font: inherit; font-weight: 700; font-size: 14px; line-height: 1.4; color: inherit; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
 button.primary { border-style: dashed; border-radius: 999px; padding: 12px 32px; min-height: 52px; }
 button.primary:active:not(:disabled) { color: #fff; background: #000; }
