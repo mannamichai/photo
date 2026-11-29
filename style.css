@@ -79,6 +79,17 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 .cmp canvas { display: block; width: 100%; height: auto; }
 .cmp canvas.swipe { touch-action: pan-y; cursor: ew-resize; }
 .cmp ~ .card { margin-top: 24px; }
+/* SNS投稿画像。仕上がりを上に残したまま、下の設定を変えられる */
+.sns-stage { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
+.sns-preview { display: block; max-width: 100%; max-height: 42vh; margin: 0 auto; border: 1px solid #000; }
+.sns-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.sns-design { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; font-size: 11px; border-color: transparent; }
+.sns-design canvas { width: 100%; height: auto; border-radius: 3px; }
+.sns-design.chosen { border: 3px solid #000; padding: 4px; }
+.sns-text { border-bottom: 1px solid #999; margin-bottom: 18px; padding-bottom: 14px; }
+.sns-text .row { margin-top: 10px; }
+input[type="color"] { width: 72px; padding: 4px; }
+
 dialog { background: var(--bg); color: inherit; border: 1px solid #000; border-radius: 8px; width: min(92vw, 460px); padding: 16px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog img { width: 100%; max-height: 60vh; object-fit: contain; background: #f2f2f2; }

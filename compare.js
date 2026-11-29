@@ -132,6 +132,19 @@ const Compare = (() => {
       await deliver(blob, `${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_比較.jpg`);
     }
 
+    // 今の比較(左右並べ)を使って、SNS投稿画像を作る画面を開く。戻ると選んだ写真のまま
+    function makePost() {
+      if (!bBmp || !aBmp) return;
+      flush();
+      const photo = document.createElement('canvas');
+      photo.width = W * 2 + 12; photo.height = H;
+      sideBySide(photo.getContext('2d'));
+      const page = root.firstElementChild;
+      page.hidden = true;
+      Sns.open(root, { photo, filename: `${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+        onClose: () => { page.hidden = false; } });
+    }
+
     root.replaceChildren(h('div', { class: 'page' },
       h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
       h('div', { class: 'row' },
@@ -148,7 +161,9 @@ const Compare = (() => {
         slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
         slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
         h('div', { class: 'row' }, h('button', { onclick: () => { adj = { ...NONE }; syncSliders(); changed(); } }, '調整をリセット'))),
-      h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
+        h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
       h('p', { class: 'muted' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
     await load();
   }
