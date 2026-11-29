@@ -259,9 +259,9 @@ const Camera = (() => {
     function applyGuide() {
       guideLayer.innerHTML = Guides.overlay(angleId, adj, adjusting ? target : '', adjusting);
     }
-    // 選んでいる部位が、上下にだけ動かす線かどうか
+    // 選んでいる線が1方向にだけ動く場合は 'x' か 'y'、そうでなければ ''
     const partOf = id => guide.parts.find(p => p.id === id);
-    const upDownOnly = () => !!(partOf(target) && partOf(target).yOnly);
+    const only = () => { const p = partOf(target); return p && p.yOnly ? 'y' : p && p.xOnly ? 'x' : ''; };
     // 選んだ線の位置と、曲げた形を元に戻す
     function resetTarget() {
       const shape = { ...adj.shape };
@@ -290,7 +290,7 @@ const Camera = (() => {
       const row = h('label', { class: 'slider' }, h('span', {}, label), input, val);
       const sync = () => {
         input.value = current()[key]; val.textContent = fmt(current()[key]);
-        row.hidden = key !== 'y' && upDownOnly();
+        row.hidden = !!only() && key !== only();
       };
       adjSliders.push(sync); sync();
       return row;
@@ -363,15 +363,16 @@ const Camera = (() => {
         const part = guide.parts.find(p => p.id === target);
         const up = (part && part.parent && adj.parts[part.parent]) || Guides.NEUTRAL;
         const kx = target ? adj.s * adj.w * up.s * up.w : 1, ky = target ? adj.s * up.s : 1;
-        const x = upDownOnly() ? current().x : current().x + (now.x - prev.x) / stageBox.clientWidth / kx;
-        change({ x, y: current().y + (now.y - prev.y) / stageBox.clientHeight / ky });
+        const x = only() === 'y' ? current().x : current().x + (now.x - prev.x) / stageBox.clientWidth / kx;
+        const y = only() === 'x' ? current().y : current().y + (now.y - prev.y) / stageBox.clientHeight / ky;
+        change({ x, y });
         return;
       }
       grab = null;
       const o = other[1];
       const before = Math.hypot(prev.x - o.x, prev.y - o.y), after = Math.hypot(now.x - o.x, now.y - o.y);
       if (before <= 10) return;
-      if (adjusting) { if (!upDownOnly()) change({ s: current().s * after / before }); }
+      if (adjusting) { if (!only()) change({ s: current().s * after / before }); }
       else setGuide({ ...adj, s: adj.s * after / before });
     });
     const release = e => { pointers.delete(e.pointerId); grab = null; };

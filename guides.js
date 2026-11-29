@@ -38,7 +38,7 @@ const Guides = (() => {
     part('center', '縦の中心線', 190, 200, L(190, 30, 190, 370, true)),
     part('slant', '斜めの基準線', 150, 182, L(40, 214, 260, 150, true)),
     part('eye', '目（形と線）', 110, 178, L(20, 178, 280, 178), T(22, 173, '目')),
-    child('eye', 'eyeShape', '目の形', 108, 178, P('M120 169 Q105 173 100 178 Q106 184 120 185 M110 172 Q105 178 110 183')),
+    child('eye', 'eyeShape', '目の形', 108, 178, P('M100 170 Q113 171 124 179 Q113 186 100 186 M103 170 Q95 178 103 186')),
     part('nose', '鼻', 76, 210, P('M86 175 C84 188 62 212 62 222 C64 232 80 232 84 236')),
     part('mouth', '口', 84, 255, P('M84 236 C86 244 78 252 86 258 C80 264 84 270 90 274')),
     part('chin', 'あご', 120, 305, P('M90 274 C86 292 88 312 112 318 C135 322 160 312 178 296 L185 360'), L(50, 318, 250, 318, true), T(225, 333, 'あご')),
@@ -74,6 +74,40 @@ const Guides = (() => {
     part('center', '中心線', 150, 200, L(150, 20, 150, 380, true)),
     part('canthus', '目頭の線', 150, 90, L(30, 90, 270, 90), T(32, 85, '目頭')),
     part('base', '鼻下の線', 150, 275, L(40, 275, 260, 275), T(42, 292, '鼻下'))
+  ];
+
+  // 目と鼻の斜め45度・真横。左向きに描き、右向きは左右反転して使う
+  const eyesOblique = [
+    part('eyeFar', '奥の目', 118, 150, E(118, 150, 34, 19), E(112, 150, 11, 11)),
+    part('eyeNear', '手前の目', 270, 150, E(270, 150, 52, 22), E(263, 150, 14, 14)),
+    part('bridge', '鼻すじ', 175, 170, P('M185 100 C180 135 160 175 145 205 C142 215 150 220 160 218')),
+    part('center', '中心線', 182, 150, L(182, 20, 182, 280, true)),
+    part('level', '水平線', 200, 150, L(20, 150, 380, 150)),
+    part('brow', '眉の線', 200, 95, L(40, 95, 360, 95, true))
+  ];
+
+  const eyesProfile = [
+    // 横から見た目は、目尻(耳の側)が閉じて、前側に黒目のふくらみがある
+    part('eye', '目の形', 205, 150, P('M165 126 Q215 128 262 152 Q215 176 165 174'), P('M175 128 Q150 150 175 172')),
+    part('brow', '眉', 210, 90, P('M140 100 Q200 70 290 90')),
+    part('bridge', '額から鼻すじの輪郭', 112, 150, P('M135 30 C132 65 146 95 128 125 C112 155 92 185 68 225')),
+    part('level', '水平線', 200, 150, L(20, 150, 380, 150, true)),
+    part('front', '目の前の縦線', 155, 150, L(155, 20, 155, 280, true))
+  ];
+
+  const noseOblique = [
+    part('nose', '鼻の形', 155, 175, P('M168 70 C160 130 128 205 106 240 C94 262 118 276 138 268 C148 288 176 288 190 270 C212 278 232 262 220 238 C204 205 192 130 195 70')),
+    part('center', '中心線', 138, 200, L(138, 20, 138, 380, true)),
+    part('canthus', '目頭の線', 150, 90, L(30, 90, 270, 90), T(32, 85, '目頭')),
+    part('base', '鼻下の線', 150, 285, L(40, 285, 260, 285), T(42, 302, '鼻下'))
+  ];
+
+  const noseProfile = [
+    part('nose', '鼻すじから鼻下の輪郭', 135, 200, P('M178 55 C172 85 182 95 170 120 C150 165 120 195 88 232 C78 248 90 262 110 264 C132 266 150 272 164 285 C170 298 164 312 172 330')),
+    part('ala', '小鼻', 162, 250, P('M138 262 C146 228 192 230 190 255 C190 275 168 280 156 270')),
+    part('wing', '小鼻の後ろの縦線', 190, 200, L(190, 20, 190, 380, true)),
+    part('canthus', '目頭の線', 150, 90, L(30, 90, 270, 90), T(222, 85, '目頭')),
+    part('base', '鼻下の線', 150, 285, L(40, 285, 260, 285, true), T(222, 302, '鼻下'))
   ];
 
   const mouth = [
@@ -166,30 +200,64 @@ const Guides = (() => {
     ...levels
   ];
 
+  // 左を向いた体の斜め45度。右向きは左右反転して使う
+  const bodyOblique = [
+    part('outline', '奥側の輪郭（全体）', 105, 235),
+    bend('outline', 'frontUp', '奥側の上（胸）', 105, 147, 'M135 88 L133 105 C122 112 104 118 98 135 C92 150 84 168 86 182 C89 197 100 204 112 206',
+      [[135, 88], [133, 105], [98, 135], [86, 182], [112, 206]]),
+    bend('outline', 'frontDown', '奥側の下', 106, 292, 'M112 206 C112 225 106 245 106 262 C105 290 98 305 103 380',
+      [[112, 206], [106, 262], [101, 308], [103, 380]]),
+    part('outlineR', '手前の輪郭（全体）', 205, 235),
+    bend('outlineR', 'armR', '手前の肩・腕', 205, 165, 'M165 87 L170 104 C192 110 214 118 224 138 L234 245',
+      [[165, 87], [170, 104], [205, 116], [224, 138], [229, 192], [234, 245]]),
+    bend('outlineR', 'trunkR', '手前の胸・胴・脚', 198, 265, 'M200 158 C198 195 186 235 190 262 C196 290 212 308 205 380',
+      [[200, 158], [194, 205], [190, 262], [203, 308], [205, 380]]),
+    part('center', '縦の中心線', 135, 205, L(135, 20, 135, 390, true)),
+    part('head', '頭', 148, 55, E(148, 55, 28, 34)),
+    ...levels
+  ];
+
   const P34 = [300, 400], L43 = [400, 300];
+  // パーツ1つ分の、正面・左右の斜め45度・左右の真横。正面の id は以前の写真と同じにする
+  function angles(id, family, title, size, straight, oblique45, side) {
+    const one = (suffix, name, parts, flip, dir) => ({
+      id: id + suffix, group: 'パーツ', family, name: `${title}・${name}`, size, parts,
+      ...(flip ? { flip } : {}), ...(dir ? { hint: `患者さんの${dir}側が写る向き` } : {})
+    });
+    return [
+      one('', '正面', straight),
+      one('-l45', '左斜め45°', oblique45, false, '左'), one('-r45', '右斜め45°', oblique45, true, '右'),
+      one('-l90', '左横', side, false, '左'), one('-r90', '右横', side, true, '右')
+    ];
+  }
   const list = [
     { id: 'face-front', group: '顔', name: '正面', size: P34, parts: front },
     { id: 'face-l45', group: '顔', name: '左斜め45°', size: P34, parts: oblique, hint: '患者さんの左側が写る向き' },
     { id: 'face-r45', group: '顔', name: '右斜め45°', size: P34, parts: oblique, flip: true, hint: '患者さんの右側が写る向き' },
     { id: 'face-l90', group: '顔', name: '左横顔', size: P34, parts: profile, hint: '患者さんの左側が写る向き' },
     { id: 'face-r90', group: '顔', name: '右横顔', size: P34, parts: profile, flip: true, hint: '患者さんの右側が写る向き' },
-    { id: 'eyes', group: 'パーツ', name: '目元', size: L43, parts: eyes },
-    { id: 'nose', group: 'パーツ', name: '鼻', size: P34, parts: nose },
-    { id: 'mouth', group: 'パーツ', name: '口元', size: L43, parts: mouth },
+    ...angles('eyes', '目', '目元', L43, eyes, eyesOblique, eyesProfile),
+    ...angles('nose', '鼻', '鼻', P34, nose, noseOblique, noseProfile),
+    { id: 'mouth', group: 'パーツ', family: '口元', name: '口元', size: L43, parts: mouth },
     { id: 'body-front', group: '体', name: '体・正面', size: P34, parts: bodyFront },
+    { id: 'body-l45', group: '体', name: '体・左斜め45°', size: P34, parts: bodyOblique, hint: '患者さんの左側が写る向き' },
+    { id: 'body-r45', group: '体', name: '体・右斜め45°', size: P34, parts: bodyOblique, flip: true, hint: '患者さんの右側が写る向き' },
     { id: 'body-side', group: '体', name: '体・左側面', size: P34, parts: bodySide },
     { id: 'body-side-r', group: '体', name: '体・右側面', size: P34, parts: bodySide, flip: true }
   ];
-  // 自由に使える「その他」の枠。名前は症例ごとに付けられる
-  const free = (cx, cy, rx, ry, W, H) => [
-    part('frame', '丸い枠', cx, cy, E(cx, cy, rx, ry)),
-    part('vertical', '縦の中心線', cx, cy, L(cx, 20, cx, H - 20, true)),
-    part('horizontal', '横の中心線', cx, cy, L(20, cy, W - 20, cy, true))
-  ];
-  for (const [key, group, size, rx, ry] of [['face', '顔', P34, 92, 128], ['zoom', 'パーツ', L43, 140, 95], ['body', '体', P34, 100, 160]]) {
-    const [W, H] = size;
+  // 自由に使える「その他」の枠。輪郭は出さず、縦と横の線だけ。名前は症例ごとに付けられる
+  // 縦の線は左右にだけ、横の線は上下にだけ動かす
+  const free = (W, H) => {
+    const upright = (id, name, x, dash) => ({ ...part(id, name, x, H / 2, L(x, 20, x, H - 20, dash)), xOnly: true });
+    const across = (id, name, y, dash) => level(id, name, W / 2, y, L(20, y, W - 20, y, dash));
+    return [
+      upright('vLeft', '縦の線（左）', W / 4), upright('vertical', '縦の中心線', W / 2, true), upright('vRight', '縦の線（右）', W * 3 / 4),
+      across('hTop', '横の線（上）', H / 4), across('horizontal', '横の中心線', H / 2, true), across('hBottom', '横の線（下）', H * 3 / 4)
+    ];
+  };
+  for (const [key, group, size] of [['face', '顔', P34], ['zoom', 'パーツ', L43], ['body', '体', P34]]) {
     for (let n = 1; n <= 3; n++) {
-      list.push({ id: `${key}-other${n}`, group, name: `${group}・その他${n}`, size, parts: free(W / 2, H / 2, rx, ry, W, H), custom: true });
+      list.push({ id: `${key}-other${n}`, group, family: 'その他', name:`${group}・その他${n}`, size, parts: free(...size), custom: true });
     }
   }
 
@@ -217,10 +285,11 @@ const Guides = (() => {
     }
     return { ...cleanOne(a), parts, shape };
   }
-  // 部位の調整値。上下だけの線は、ほかの値を使わない
+  // 部位の調整値。上下だけ・左右だけの線は、ほかの値を使わない
   const valueOf = (a, p) => {
     const v = a.parts[p.id] || NEUTRAL;
-    return p.yOnly ? { ...NEUTRAL, y: v.y } : v;
+    if (p.yOnly) return { ...NEUTRAL, y: v.y };
+    return p.xOnly ? { ...NEUTRAL, x: v.x } : v;
   };
 
   // 引っぱれる点の、画面上の位置(線の座標系)と、拡大率。selected があればその線の点だけ

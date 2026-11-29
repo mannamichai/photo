@@ -39,6 +39,7 @@ async function deliver(blob, filename) {
 
 const App = (() => {
   const root = document.getElementById('screen');
+  const chosenPart = {}; // 症例ごとに、プルダウンで選んだパーツを覚えておく
   let urls = [];
   const objectUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const reset = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; window.scrollTo(0, 0); };
@@ -140,7 +141,21 @@ const App = (() => {
     const groups = ['顔', 'パーツ', '体'].map(name => {
       const rest = angleCards.filter(a => !a.count && a.g.group === name);
       if (!rest.length) return null;
-      return h('details', { class: 'card', open: !taken.length && name === '顔' }, h('summary', {}, `${name}の角度を追加（${rest.length}）`), h('p', {}), ...rest.map(a => a.el));
+      const summary = h('summary', {}, `${name}の角度を追加（${rest.length}）`);
+      if (name !== 'パーツ') return h('details', { class: 'card', open: !taken.length && name === '顔' }, summary, h('p', {}), ...rest.map(a => a.el));
+      // パーツは数が多いので、プルダウンで選んだ部位の角度だけを出す
+      const shown = h('div', {});
+      const show = family => {
+        const hit = rest.filter(a => a.g.family === family);
+        shown.replaceChildren(...hit.map(a => a.el),
+          ...(family && !hit.length ? [h('p', { class: 'muted' }, 'この部位の角度はすべて撮影済みで、上に表示しています。')] : []));
+      };
+      const pick = h('select', { onchange: e => { chosenPart[caseId] = e.target.value; show(e.target.value); } },
+        h('option', { value: '' }, '選んでください'),
+        ...[...new Set(Guides.list.filter(g => g.group === name).map(g => g.family))].map(f => h('option', { value: f }, f)));
+      pick.value = chosenPart[caseId] || '';
+      show(pick.value);
+      return h('details', { class: 'card', open: !!pick.value }, summary, h('p', {}), h('label', { class: 'field' }, 'パーツを選ぶ', pick), shown);
     });
 
     root.replaceChildren(h('div', { class: 'page' },
