@@ -1,11 +1,13 @@
 // 比較画面。左右並べ・スライド切替・重ね合わせと、ビフォア・アフターの位置微調整。
 const Compare = (() => {
-  async function open(root, { kase, angleId, onClose }) {
+  // post が true なら、開いてすぐ SNS投稿画像の画面にする
+  async function open(root, { kase, angleId, onClose, post }) {
     const guide = Guides.byId(angleId);
     const photos = (await DB.photos(kase.id)).filter(p => p.angleId === angleId).sort((a, b) => b.takenAt - a.takenAt);
     const befores = photos.filter(p => p.stage === 'before');
     const afters = photos.filter(p => p.stage !== 'before'); // 新しく撮った順
     if (!befores.length || !afters.length) return onClose();
+    Route.set('compare', kase.id, angleId);
 
     const W = guide.size[0] * 4, H = guide.size[1] * 4;
     let before = befores[0], after = afters[0], bBmp, aBmp, bAdj, adj;
@@ -174,8 +176,9 @@ const Compare = (() => {
       const placed = JSON.stringify([bAdj.x, bAdj.y, bAdj.scale, bAdj.rot, adj.x, adj.y, adj.scale, adj.rot]);
       if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
+      Route.set('sns', kase.id, angleId);
       Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
-        onClose: () => { page.hidden = false; } });
+        onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); } });
     }
 
     // 位置の微調整は、BEFORE と AFTER をタブで切り替える
@@ -209,6 +212,7 @@ const Compare = (() => {
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
       h('p', { class: 'muted' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
     await load();
+    if (post) makePost();
   }
   return { open };
 })();

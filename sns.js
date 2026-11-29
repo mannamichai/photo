@@ -235,7 +235,7 @@ const Sns = (() => {
     const s = load();
     let bg = null;
     const canvas = h('canvas', { class: 'sns-preview', role: 'img', 'aria-label': '投稿画像の仕上がり' });
-    let tab = 'text';
+    let tab = 'back';
     const pictures = new Map();
     // 重ねる画像は読み込みが終わってから描く
     function picture(src) {
@@ -306,14 +306,14 @@ const Sns = (() => {
     } });
     const removeBg = h('button', { disabled: !s.bg, onclick: () => { s.bg = ''; removeBg.disabled = true; loadBg(); store(s); } }, '背景画像を外す');
 
-    // 背景デザインの見本。選ぶと、文字の色と書体もデザインに合わせる
+    // 背景デザインの見本。まだ入力も色・書体の選択もしていない文字欄だけ、読みやすい色と書体にする
     const designButtons = Object.entries(DESIGNS).map(([id, d]) => {
       const sample = h('canvas', { width: 216, height: 216, 'aria-hidden': 'true' });
       const c = sample.getContext('2d');
       c.scale(0.2, 0.2); d.draw(c, 1080, 1080);
       return h('button', { class: 'sns-design', 'data-design': id, onclick: () => {
         s.design = id; s.bg = ''; removeBg.disabled = true;
-        s.texts.forEach(t => { t.color = d.ink; t.font = d.font; });
+        s.texts.forEach(t => { if (!t.picked && !t.text.trim()) { t.color = d.ink; t.font = d.font; } });
         markDesign(); renderTexts(); loadBg(); changed();
       } }, sample, h('span', {}, d.name));
     });
@@ -330,15 +330,17 @@ const Sns = (() => {
         const fixed = FIXED[t.role];
         const area = h('textarea', { rows: 2, maxlength: 300, placeholder: fixed ? fixed.placeholder : '入れたい文字（改行できます）', oninput: e => { t.text = e.target.value; changed(); } });
         area.value = t.text;
-        const font = h('select', { onchange: e => { t.font = e.target.value; changed(); } },
+        const font = h('select', { onchange: e => { t.font = e.target.value; t.picked = true; changed(); } },
           ...Object.entries(FONTS).map(([id, [name]]) => h('option', { value: id }, name)));
         font.value = t.font;
+        const ink = color('色', t, 'color');
+        ink.querySelector('input').addEventListener('input', () => { t.picked = true; });
         return h('div', { class: 'sns-text' },
           h('label', { class: 'field' }, fixed ? fixed.name : `追加の文字 ${i - 1}`, area),
           slider('大きさ', t, 'size', 20, 140, 1),
           slider('上下', t, 'y', 0.02, 0.98, 0.005),
           slider('左右', t, 'x', 0.05, 0.95, 0.005),
-          h('div', { class: 'row' }, color('色', t, 'color'), h('label', { class: 'field grow' }, '書体', font)),
+          h('div', { class: 'row' }, ink, h('label', { class: 'field grow' }, '書体', font)),
           h('div', { class: 'row' }, toggle('文字の下に帯', t, 'band'),
             fixed ? null : h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
       }));
@@ -501,9 +503,16 @@ const Sns = (() => {
     // 設定は、仕上がりのすぐ下のタブで切り替える
     const card = (title, ...children) => h('div', { class: 'card' }, h('h2', {}, title), ...children);
     const panels = {
+      back: ['背景', h('div', {},
+        card('画像の形', h('div', { class: 'row' }, ...sizeButtons)),
+        card('背景',
+          h('div', { class: 'sns-designs' }, ...designButtons),
+          h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
+          h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput),
+          h('p', {}), colorField))],
       text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '仕上がりの上で、指で動かせます。'), textList,
         h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加'))],
-      items: ['図形・画像', card('図形・画像を重ねる',
+      items: ['画像', card('画像を重ねる',
         h('p', { class: 'muted' }, '四角は文字の後ろの帯などに使えます。画像はロゴなどを重ねられます。仕上がりの上で、指で動かせます。'),
         itemList, h('div', { class: 'row' }, addRect, h('button', { onclick: () => imageInput.click() }, '画像を重ねる'), imageInput))],
       photo: ['写真', h('div', {},
@@ -518,18 +527,11 @@ const Sns = (() => {
       mask: ['隠す', card('隠す',
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
         maskList,
-        h('div', { class: 'row' }, addMask('circle'), addMask('square'), addMask('mosaic')))],
-      back: ['背景', h('div', {},
-        card('画像の形', h('div', { class: 'row' }, ...sizeButtons)),
-        card('背景',
-          h('div', { class: 'sns-designs' }, ...designButtons),
-          h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
-          h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput),
-          h('p', {}), colorField))]
+        h('div', { class: 'row' }, addMask('circle'), addMask('square'), addMask('mosaic')))]
     };
     const tabButtons = Object.entries(panels).map(([id, [name]]) => h('button', { role: 'tab', 'data-tab': id, onclick: () => { showTab(id); } }, name));
     function showTab(id) {
-      tab = panels[id] ? id : 'text';
+      tab = panels[id] ? id : 'back';
       tabButtons.forEach(b => {
         const on = b.dataset.tab === tab;
         b.className = on ? 'on' : ''; b.setAttribute('aria-selected', String(on));

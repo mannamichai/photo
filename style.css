@@ -67,7 +67,7 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 /* 比較画面の BEFORE・AFTER のタブ。選択中はオレンジ */
 .adjust-tabs { max-width: 420px; margin: 4px 0 0; }
 .adjust-tabs button.on { background: #c8430f; border-color: #c8430f; }
-.adjust-tabs + .card { margin-top: 8px; }
+.adjust-tabs ~ .card { margin-top: 12px; }
 
 .adjust-grid { margin-bottom: 8px; }
 @media (min-width: 700px) {
@@ -128,16 +128,16 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 /* SNS投稿画像。仕上がりを上に残したまま、下の設定を変えられる */
 .sns-stage { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
 .sns-preview { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto; border: 1px solid #000; }
-.sns-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.sns-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .sns-tabs button { min-height: 38px; padding: 4px 6px; font-size: 12px; border-color: transparent; }
 .sns-tabs button.on { color: #fff; background: #c8430f; border-color: #c8430f; }
-/* 広い画面: 左に仕上がりを固定し、右にタブを縦に並べて、その下に設定 */
+/* 広い画面: 左に仕上がりを固定し、右にタブを横1列に並べて、その下に設定 */
 @media (min-width: 700px) {
   .page.sns-page { max-width: 1100px; }
   .sns-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 32px; }
   .sns-stage { display: contents; }
   .sns-preview { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 16px; align-self: start; justify-self: center; max-height: calc(100vh - 32px); }
-  .sns-tabs { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; gap: 10px; margin: 0 0 24px; }
+  .sns-tabs { grid-column: 2; grid-row: 1; gap: 8px; margin: 0 0 16px; }
   .sns-tabs button { min-height: 48px; font-size: 15px; }
   .sns-side { grid-column: 2; grid-row: 2; }
 }

@@ -42,9 +42,22 @@ async function deliver(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// 開いている画面をアドレスの # 以降に残し、ページを更新しても同じ画面を開く。
+// 入るのはアプリ内部の番号と時期の言葉だけで、サーバーには送られない
+const Route = {
+  set(...parts) { history.replaceState(null, '', parts.length ? '#/' + parts.map(encodeURIComponent).join('/') : location.pathname + location.search); },
+  get() {
+    try { return location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent); }
+    catch { return []; }
+  }
+};
+
 const App = (() => {
   const root = document.getElementById('screen');
-  const chosenGroup = {}, chosenPart = {}; // 症例ごとに、選んだ部位とパーツを覚えておく
+  // 症例ごとに、選んだ部位とパーツを覚えておく(ページを更新しても残る)
+  const remembered = (() => { try { return JSON.parse(sessionStorage.getItem('chosen')) || {}; } catch { return {}; } })();
+  const chosenGroup = { ...remembered.group }, chosenPart = { ...remembered.part };
+  const remember = () => { try { sessionStorage.setItem('chosen', JSON.stringify({ group: chosenGroup, part: chosenPart })); } catch { /* 覚えられなくても表示は続ける */ } };
   // 部位を選ぶボタンの絵(顔・目・体の線画)
   const ICONS = {
     '顔': '<ellipse cx="32" cy="29" rx="18" ry="22"/><path d="M26 39q6 5 12 0"/><path d="M9 40q8 20 23 20t23-20" stroke-dasharray="1 7"/>',
@@ -57,6 +70,7 @@ const App = (() => {
 
   async function home() {
     reset();
+    Route.set();
     const cases = (await DB.cases()).sort((a, b) => b.createdAt - a.createdAt);
     const list = h('div', {});
     const search = h('input', { type: 'search', placeholder: '患者IDで探す', oninput: () => render() });
@@ -90,9 +104,10 @@ const App = (() => {
     reset();
     const kase = await DB.getCase(caseId);
     if (!kase) return home();
+    Route.set('case', caseId);
     const photos = (await DB.photos(caseId)).sort((a, b) => b.takenAt - a.takenAt);
 
-    const shoot = (angleId, stage) => { reset(); Camera.open(root, { kase, angleId, stage, onClose: () => detail(caseId) }); };
+    const shoot = (angleId, stage) => openCamera(kase, angleId, stage);
     function viewPhoto(p) {
       const dlg = h('dialog', {});
       const done = () => { dlg.close(); dlg.remove(); };
@@ -159,7 +174,7 @@ const App = (() => {
     const shown = h('div', {});
     // パーツは数が多いので、プルダウンで目・鼻などに絞る
     const families = [...new Set(Guides.list.filter(g => g.group === 'パーツ').map(g => g.family))];
-    const pick = h('select', { onchange: e => { chosenPart[caseId] = e.target.value; showGroup(); } },
+    const pick = h('select', { onchange: e => { chosenPart[caseId] = e.target.value; remember(); showGroup(); } },
       ...families.map(f => h('option', { value: f }, f)));
     pick.value = chosenPart[caseId] || (latest && latest.group === 'パーツ' ? latest.family : families[0]);
     const picker = h('label', { class: 'field' }, 'パーツを選ぶ', pick);
@@ -167,7 +182,7 @@ const App = (() => {
       const count = photos.filter(p => Guides.byId(p.angleId).group === name).length;
       const icon = h('span', { class: 'icon', 'aria-hidden': 'true' });
       icon.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
-      return h('button', { role: 'tab', 'data-group': name, onclick: () => { chosenGroup[caseId] = name; showGroup(); } },
+      return h('button', { role: 'tab', 'data-group': name, onclick: () => { chosenGroup[caseId] = name; remember(); showGroup(); } },
         icon, h('span', {}, name), count ? h('small', { 'aria-label': `写真${count}枚` }, String(count)) : null);
     });
     function showGroup() {
@@ -192,9 +207,29 @@ const App = (() => {
       } }, 'この症例を削除')));
   }
 
-  return { home, detail };
+  function openCamera(kase, angleId, stage) {
+    reset();
+    Route.set('shoot', kase.id, angleId, stage);
+    Camera.open(root, { kase, angleId, stage, onClose: () => detail(kase.id) });
+  }
+
+  // アドレスに残っている画面を開く。症例や角度が見つからなければ一覧にする
+  async function start() {
+    const [page, caseId, angleId, stage] = Route.get();
+    const kase = caseId ? await DB.getCase(caseId) : null;
+    if (!kase) return home();
+    const known = Guides.list.some(g => g.id === angleId);
+    if (page === 'shoot' && known && stage) return openCamera(kase, angleId, stage);
+    if ((page === 'compare' || page === 'sns') && known) {
+      reset();
+      return Compare.open(root, { kase, angleId, post: page === 'sns', onClose: () => detail(caseId) });
+    }
+    return detail(caseId);
+  }
+
+  return { home, detail, start };
 })();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-App.home().catch(e => { document.getElementById('screen').textContent = 'データを開けませんでした: ' + e.message; });
+App.start().catch(e => { document.getElementById('screen').textContent = 'データを開けませんでした: ' + e.message; });
