@@ -82,6 +82,8 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 /* SNS投稿画像。仕上がりを上に残したまま、下の設定を変えられる */
 .sns-stage { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
 .sns-preview { display: block; max-width: 100%; max-height: 42vh; margin: 0 auto; border: 1px solid #000; }
+.sns-preview.masking { touch-action: none; cursor: move; }
+.sns-text h3 { font-size: 14px; margin: 0 0 8px; }
 .sns-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .sns-design { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; font-size: 11px; border-color: transparent; }
 .sns-design canvas { width: 100%; height: auto; border-radius: 3px; }

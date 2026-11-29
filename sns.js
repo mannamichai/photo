@@ -137,7 +137,34 @@ const Sns = (() => {
     lines.forEach((line, i) => c.fillText(line, x, top + gap * i));
     c.restore();
   }
-  function render(canvas, s, photo, bg) {
+  // 隠す部分。位置と大きさは比較写真に対する割合(写真を動かしても一緒に動く)
+  const MASKS = { circle: '●', square: '■', mosaic: 'モザイク' };
+  function maskRect(m, r) {
+    const w = r.w * m.w, height = m.type === 'circle' ? w : r.w * m.h;
+    return { x: r.x + r.w * m.x - w / 2, y: r.y + r.h * m.y - height / 2, w, h: height };
+  }
+  function drawMask(c, m, r) {
+    const a = maskRect(m, r);
+    if (m.type === 'circle') {
+      c.fillStyle = m.color; c.beginPath(); c.arc(a.x + a.w / 2, a.y + a.h / 2, a.w / 2, 0, Math.PI * 2); c.fill();
+    } else if (m.type === 'square') {
+      c.fillStyle = m.color; c.fillRect(a.x, a.y, a.w, a.h);
+    } else {
+      // 小さく縮めてから拡大して戻すので、元の細部は画像に残らない
+      const x = Math.max(0, Math.floor(a.x)), y = Math.max(0, Math.floor(a.y));
+      const w = Math.min(c.canvas.width, Math.ceil(a.x + a.w)) - x, height = Math.min(c.canvas.height, Math.ceil(a.y + a.h)) - y;
+      if (w <= 0 || height <= 0) return;
+      const small = document.createElement('canvas');
+      small.width = Math.max(1, Math.round(w / m.block)); small.height = Math.max(1, Math.round(height / m.block));
+      const sc = small.getContext('2d');
+      sc.imageSmoothingQuality = 'high';
+      sc.drawImage(c.canvas, x, y, w, height, 0, 0, small.width, small.height);
+      c.save(); c.imageSmoothingEnabled = false;
+      c.drawImage(small, 0, 0, small.width, small.height, x, y, w, height);
+      c.restore();
+    }
+  }
+  function render(canvas, s, photo, bg, masks = []) {
     const [, W, H] = SIZES[s.size];
     canvas.width = W; canvas.height = H;
     const c = canvas.getContext('2d');
@@ -149,16 +176,19 @@ const Sns = (() => {
     const x = (W - w) / 2, y = H * s.y - h / 2;
     if (s.frame) { c.fillStyle = '#fff'; c.fillRect(x - 14, y - 14, w + 28, h + 28); }
     c.drawImage(photo, x, y, w, h);
+    canvas.photoRect = { x, y, w, h };
+    masks.forEach(m => drawMask(c, m, canvas.photoRect));
     s.texts.forEach(t => drawText(c, t, W, H));
   }
 
-  // photo: 左右に並べた比較画像(canvas)。preset: 呼び出したテンプレートの設定
+  // photo: 左右に並べた比較画像(canvas)。masks: 隠す部分(この写真だけに使い、テンプレートには入れない)
+  // preset: 呼び出したテンプレートの設定
   function open(root, args, preset, chosen = '') {
-    const { photo, filename, onClose } = args;
+    const { photo, filename, onClose, masks = [] } = args;
     const s = preset || load();
     let bg = null;
     const canvas = h('canvas', { class: 'sns-preview', role: 'img', 'aria-label': '投稿画像の仕上がり' });
-    const draw = () => render(canvas, s, photo, bg);
+    const draw = () => render(canvas, s, photo, bg, masks);
     let saveTimer = 0;
     const changed = () => { draw(); clearTimeout(saveTimer); saveTimer = setTimeout(() => store(s), 400); };
     function loadBg() {
@@ -248,6 +278,54 @@ const Sns = (() => {
       }));
     }
 
+    const maskList = h('div', {});
+    function renderMasks() {
+      // 隠す部分があるときは、仕上がりの上を指でなぞって動かせるようにする
+      canvas.classList.toggle('masking', masks.length > 0);
+      maskList.replaceChildren(...masks.map((m, i) => h('div', { class: 'sns-text' },
+        h('h3', {}, `${i + 1}. ${MASKS[m.type]}`),
+        slider(m.type === 'circle' ? '大きさ' : '横幅', m, 'w', 0.02, 0.5, 0.002),
+        m.type === 'circle' ? null : slider('高さ', m, 'h', 0.02, 0.5, 0.002),
+        m.type === 'mosaic' ? slider('粗さ', m, 'block', 12, 80, 1) : null,
+        slider('左右', m, 'x', 0, 1, 0.002),
+        slider('上下', m, 'y', 0, 1, 0.002),
+        m.type === 'mosaic' ? null : color('色', m, 'color'),
+        h('div', { class: 'row' },
+          h('button', { onclick: () => { masks.push({ ...m, x: m.x < 0.5 ? m.x + 0.5 : m.x - 0.5 }); renderMasks(); draw(); } }, '反対側の写真にも付ける'),
+          h('button', { class: 'danger', onclick: () => { masks.splice(i, 1); renderMasks(); draw(); } }, '削除')))));
+    }
+    const addMask = type => h('button', { onclick: () => {
+      masks.push({ type, x: 0.25, y: 0.5, w: 0.1, h: type === 'mosaic' ? 0.08 : 0.05, color: '#000000', block: 24 });
+      renderMasks(); draw();
+    } }, `${MASKS[type]}を追加`);
+
+    // 仕上がりの上で、隠す部分を指で動かす
+    let held = null;
+    const point = e => {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+    };
+    canvas.addEventListener('pointerdown', e => {
+      const p = point(e), pad = 30;
+      const m = [...masks].reverse().find(m => {
+        const a = maskRect(m, canvas.photoRect);
+        return p.x >= a.x - pad && p.x <= a.x + a.w + pad && p.y >= a.y - pad && p.y <= a.y + a.h + pad;
+      });
+      if (!m) return;
+      held = { m, from: p, x: m.x, y: m.y };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!held) return;
+      const p = point(e), r = canvas.photoRect, clamp = v => Math.max(0, Math.min(1, v));
+      held.m.x = clamp(held.x + (p.x - held.from.x) / r.w);
+      held.m.y = clamp(held.y + (p.y - held.from.y) / r.h);
+      draw();
+    });
+    const drop = () => { if (held) { held = null; renderMasks(); } };
+    canvas.addEventListener('pointerup', drop);
+    canvas.addEventListener('pointercancel', drop);
+
     // テンプレートの保存・呼び出し・削除
     const list = h('select', { 'aria-label': '保存したテンプレート', onchange: () => updateButtons() });
     const useBtn = h('button', { onclick: () => {
@@ -308,14 +386,18 @@ const Sns = (() => {
         slider('大きさ', s, 'scale', 0.4, 1, 0.005),
         slider('上下', s, 'y', 0.2, 0.8, 0.005),
         h('div', { class: 'row' }, toggle('白い枠', s, 'frame'))),
+      h('div', { class: 'card' }, h('h2', {}, '隠す'),
+        h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。テンプレートには保存されません。'),
+        maskList,
+        h('div', { class: 'row' }, addMask('circle'), addMask('square'), addMask('mosaic'))),
       h('div', { class: 'card' }, h('h2', {}, '文字'), textList,
         h('button', { onclick: () => { s.texts.push(newText(0.5)); renderTexts(); changed(); } }, '文字を追加')),
-      h('p', { class: 'muted' }, '投稿する前に、ご本人の同意と医療広告のルールを確認してください。'),
+      h('p', { class: 'muted' }, '投稿する前に、隠す部分がしっかり隠れているか、ご本人の同意と医療広告のルールを確認してください。'),
       h('button', { class: 'primary', onclick: () => canvas.toBlob(blob => {
         if (!blob) return alert('画像を作れませんでした');
         deliver(blob, filename).catch(e => alert(e.message));
       }, 'image/jpeg', 0.92) }, '投稿画像をダウンロード'));
-    renderTexts(); markDesign();
+    renderTexts(); renderMasks(); markDesign();
     root.append(page);
     window.scrollTo(0, 0);
     draw(); loadBg();

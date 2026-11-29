@@ -133,6 +133,8 @@ const Compare = (() => {
     }
 
     // 今の比較(左右並べ)を使って、SNS投稿画像を作る画面を開く。戻ると選んだ写真のまま
+    // 隠す部分は、同じ写真の組み合わせの間は残す
+    let masks = [], masksFor = '';
     function makePost() {
       if (!bBmp || !aBmp) return;
       flush();
@@ -141,7 +143,8 @@ const Compare = (() => {
       sideBySide(photo.getContext('2d'));
       const page = root.firstElementChild;
       page.hidden = true;
-      Sns.open(root, { photo, filename: `${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+      if (masksFor !== before.id + after.id) { masks = []; masksFor = before.id + after.id; }
+      Sns.open(root, { photo, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
         onClose: () => { page.hidden = false; } });
     }
 
