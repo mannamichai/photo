@@ -40,7 +40,7 @@ const App = (() => {
 
   async function backup() {
     const cases = await DB.cases(), photos = await DB.allPhotos();
-    if (!cases.length) return alert('書き出すデータがありません');
+    if (!cases.length) return alert('ダウンロードするデータがありません');
     const toData = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
     // 1行に1件ずつ書き、大きなデータでもメモリを節約する
     const parts = [JSON.stringify({ app: 'shorei-photos', version: 1, cases }) + '\n'];
@@ -99,9 +99,9 @@ const App = (() => {
       h('header', {}, h('h1', {}, '症例写真')),
       form, h('div', { class: 'card' }, h('h2', {}, `症例一覧（${cases.length}件）`), search, h('p', {}), list),
       h('div', { class: 'card' }, h('h2', {}, 'バックアップ'),
-        h('p', { class: 'muted' }, '写真はこの端末のこのアプリ内だけに保存されます。アプリやブラウザのデータを消すと失われるので、定期的に書き出してください。書き出したファイルは暗号化されないため、保管場所に注意してください。'),
+        h('p', { class: 'muted' }, '写真はこの端末のこのアプリ内だけに保存されます。アプリやブラウザのデータを消すと失われるので、定期的にダウンロードしてください。ダウンロードしたファイルは暗号化されないため、保管場所に注意してください。'),
         h('div', { class: 'row' },
-          h('button', { onclick: () => backup().catch(e => alert('書き出せませんでした: ' + e.message)) }, 'バックアップを書き出す'),
+          h('button', { onclick: () => backup().catch(e => alert('ダウンロードできませんでした: ' + e.message)) }, 'バックアップをダウンロード'),
           h('button', { onclick: () => restoreInput.click() }, 'バックアップを読み込む'), restoreInput))));
     render();
   }
@@ -121,7 +121,7 @@ const App = (() => {
         h('img', { src: objectUrl(p.blob), alt: '症例写真' }),
         h('div', { class: 'row' },
           h('button', { class: 'primary grow', onclick: () => { done(); shoot(p.angleId, p.stage); } }, 'もう一度撮る'),
-          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${Stages.name(p.stage)}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, '書き出す'),
+          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${Stages.name(p.stage)}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, 'ダウンロード'),
           h('button', { class: 'danger', onclick: async () => {
             if (!confirm('この写真を削除します。元に戻せません。')) return;
             await DB.deletePhoto(p.id); done(); detail(caseId);

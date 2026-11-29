@@ -164,7 +164,7 @@ const Compare = (() => {
         slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
         slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
         h('div', { class: 'row' }, h('button', { onclick: () => { adj = { ...NONE }; syncSliders(); changed(); } }, '調整をリセット'))),
-      h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像を書き出す'),
+      h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
       h('p', { class: 'muted' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
     await load();
   }
