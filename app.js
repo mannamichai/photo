@@ -38,33 +38,6 @@ const App = (() => {
   const objectUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const reset = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; window.scrollTo(0, 0); };
 
-  async function backup() {
-    const cases = await DB.cases(), photos = await DB.allPhotos();
-    if (!cases.length) return alert('ダウンロードするデータがありません');
-    const toData = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
-    // 1行に1件ずつ書き、大きなデータでもメモリを節約する
-    const parts = [JSON.stringify({ app: 'shorei-photos', version: 1, cases }) + '\n'];
-    for (const p of photos) parts.push(new Blob([JSON.stringify({ ...p, blob: await toData(p.blob) }) + '\n']));
-    await deliver(new Blob(parts, { type: 'application/json' }), `症例写真バックアップ_${new Date().toISOString().slice(0, 10)}.json`);
-  }
-
-  async function restore(file) {
-    const lines = (await file.text()).split('\n').filter(Boolean);
-    const head = JSON.parse(lines[0]);
-    if (head.app !== 'shorei-photos' || !Array.isArray(head.cases)) throw new Error('このアプリのバックアップではありません');
-    const photos = lines.slice(1).map(line => {
-      const p = JSON.parse(line);
-      const m = /^data:(image\/[a-z]+);base64,(.*)$/.exec(p.blob);
-      if (!p.id || !p.caseId || !m) throw new Error('写真データが壊れています');
-      const bin = atob(m[2]), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return { ...p, blob: new Blob([bytes], { type: m[1] }) };
-    });
-    if (!confirm(`症例 ${head.cases.length}件・写真 ${photos.length}枚を読み込みます。同じ症例は上書きされます。よろしいですか？`)) return;
-    await DB.importAll(head.cases, photos);
-    await home();
-  }
-
   async function home() {
     reset();
     const cases = (await DB.cases()).sort((a, b) => b.createdAt - a.createdAt);
@@ -89,19 +62,10 @@ const App = (() => {
       h('h2', {}, '新しい症例'),
       h('label', { class: 'field' }, '患者ID（氏名は入れない）', code),
       h('button', { class: 'primary', type: 'submit' }, '追加する'));
-    const restoreInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => {
-      const f = e.target.files[0]; e.target.value = '';
-      if (f) restore(f).catch(err => alert('読み込めませんでした: ' + err.message));
-    } });
     root.replaceChildren(h('div', { class: 'page' },
       h('header', { class: 'hero' }, h('h1', {}, 'Case Photo'), h('p', {}, '症例写真')),
       form, h('div', { class: 'card' }, h('h2', {}, `症例一覧（${cases.length}件）`), search, h('p', {}), list),
-      Drive.panel(),
-      h('div', { class: 'card' }, h('h2', {}, 'バックアップ'),
-        h('p', { class: 'muted' }, '写真はこの端末のこのアプリ内に保存されます（Google ドライブ連携中は、ドライブにも送ります）。アプリやブラウザのデータを消すと失われるので、定期的にダウンロードしてください。ダウンロードしたファイルは暗号化されないため、保管場所に注意してください。'),
-        h('div', { class: 'row' },
-          h('button', { onclick: () => backup().catch(e => alert('ダウンロードできませんでした: ' + e.message)) }, 'バックアップをダウンロード'),
-          h('button', { onclick: () => restoreInput.click() }, 'バックアップを読み込む'), restoreInput))));
+      Drive.panel()));
     render();
   }
 

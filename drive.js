@@ -199,7 +199,7 @@ const Drive = (() => {
       const tabs = caseId ? null : h('div', { class: 'tabs', role: 'tablist' }, tab('device', 'この端末'), tab('drive', 'Google ドライブ'));
       const show = (...children) => box.replaceChildren(...[h('h2', {}, '保存先'), tabs, ...children, note].filter(Boolean));
       if (dest() === 'device') {
-        show(h('p', { class: 'muted' }, '写真はこの端末のアプリ内だけに保存します。Google には送りません。'));
+        show(h('p', { class: 'muted' }, '写真はこの端末のアプリ内だけに保存します。Google には送りません。アプリやブラウザのデータを消すと、写真は失われます。'));
         return;
       }
       if (!settings.enabled) {

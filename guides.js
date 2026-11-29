@@ -83,19 +83,68 @@ const Guides = (() => {
     part('chin', 'あご先の線', 200, 250, L(40, 250, 360, 250, true), T(42, 267, 'あご先'))
   ];
 
+  // 肩・胸・腰の高さの線は、上下にだけ動かす
+  const level = (...args) => ({ ...part(...args), yOnly: true });
   const levels = [
-    part('shoulder', '肩の線', 150, 130, L(30, 130, 270, 130), T(32, 125, '肩')),
-    part('chest', '胸の線', 150, 200, L(30, 200, 270, 200, true), T(32, 195, '胸')),
-    part('waist', '腰の線', 150, 295, L(30, 295, 270, 295), T(32, 290, '腰'))
+    level('shoulder', '肩の線', 150, 130, L(30, 130, 270, 130), T(32, 125, '肩')),
+    level('chest', '胸の線', 150, 200, L(30, 200, 270, 200, true), T(32, 195, '胸')),
+    level('waist', '腰の線', 150, 295, L(30, 295, 270, 295), T(32, 290, '腰'))
   ];
+
+  // 曲げられる輪郭。線(M・L・C)を細かい点に分け、指定した場所の近くを引っぱる点にする。
+  // 同じ座標を指定した点は、つながった線どうしで一緒に動く
+  function trace(d) {
+    const tokens = d.match(/[MLC]|-?[\d.]+/g);
+    const points = [];
+    let i = 0, cmd = '', last;
+    const next = () => [+tokens[i++], +tokens[i++]];
+    while (i < tokens.length) {
+      if (/[MLC]/.test(tokens[i])) cmd = tokens[i++];
+      if (cmd === 'M') { last = next(); points.push(last); continue; }
+      const p0 = last, c = cmd === 'C' ? [next(), next(), next()] : [next()];
+      for (let n = 1; n <= 24; n++) {
+        const t = n / 24, u = 1 - t;
+        points.push(cmd === 'C'
+          ? [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * c[0][k] + 3 * u * t * t * c[1][k] + t * t * t * c[2][k])
+          : [0, 1].map(k => u * p0[k] + t * c[0][k]));
+      }
+      last = c[c.length - 1];
+    }
+    return points;
+  }
+  function bend(parent, id, name, cx, cy, d, grips) {
+    const points = trace(d);
+    const length = [0];
+    for (let i = 1; i < points.length; i++) length.push(length[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+    const dist = (p, g) => Math.hypot(p[0] - g[0], p[1] - g[1]);
+    const handles = grips.map(g => ({ key: g.join(','), i: points.reduce((best, p, i) => dist(p, g) < dist(points[best], g) ? i : best, 0) }));
+    return { ...child(parent, id, name, cx, cy), points, length, handles };
+  }
+  // 点を引っぱった量を、となりの点までなめらかに伝えて線を作る
+  function shaped(p, shape) {
+    const off = h => shape[h.key] || [0, 0];
+    let k = 0;
+    return P(p.points.map((pt, i) => {
+      while (k < p.handles.length - 2 && i > p.handles[k + 1].i) k++;
+      const a = p.handles[k], b = p.handles[k + 1];
+      const t = Math.max(0, Math.min(1, (p.length[i] - p.length[a.i]) / (p.length[b.i] - p.length[a.i] || 1)));
+      const w = t * t * (3 - 2 * t);
+      const [x, y] = [0, 1].map(n => (pt[n] + off(a)[n] + (off(b)[n] - off(a)[n]) * w).toFixed(1));
+      return (i ? 'L' : 'M') + x + ' ' + y;
+    }).join(' '));
+  }
 
   const bodyFront = [
     part('outline', '画面左の輪郭（全体）', 101, 235),
-    child('outline', 'armL', '左の肩・腕', 101, 165, P('M137 88 L135 105 C110 112 82 118 75 135 L65 240')),
-    child('outline', 'trunkL', '左の胴・脚', 96, 265, P('M85 150 C95 200 108 235 105 262 C100 290 88 305 86 380')),
+    bend('outline', 'armL', '左の肩・腕', 101, 165, 'M137 88 L135 105 C110 112 82 118 75 135 L65 240',
+      [[137, 88], [135, 105], [104, 114], [75, 135], [70, 188], [65, 240]]),
+    bend('outline', 'trunkL', '左の胸・胴・脚', 96, 265, 'M85 150 C95 200 108 235 105 262 C100 290 88 305 86 380',
+      [[85, 150], [96, 198], [105, 255], [94, 305], [86, 380]]),
     part('outlineR', '画面右の輪郭（全体）', 199, 235),
-    child('outlineR', 'armR', '右の肩・腕', 199, 165, P('M163 88 L165 105 C190 112 218 118 225 135 L235 240')),
-    child('outlineR', 'trunkR', '右の胴・脚', 204, 265, P('M215 150 C205 200 192 235 195 262 C200 290 212 305 214 380')),
+    bend('outlineR', 'armR', '右の肩・腕', 199, 165, 'M163 88 L165 105 C190 112 218 118 225 135 L235 240',
+      [[163, 88], [165, 105], [196, 114], [225, 135], [230, 188], [235, 240]]),
+    bend('outlineR', 'trunkR', '右の胸・胴・脚', 204, 265, 'M215 150 C205 200 192 235 195 262 C200 290 212 305 214 380',
+      [[215, 150], [204, 198], [195, 255], [206, 305], [214, 380]]),
     part('center', '縦の中心線', 150, 205, L(150, 20, 150, 390, true)),
     part('head', '頭', 150, 55, E(150, 55, 28, 34)),
     ...levels
@@ -103,11 +152,15 @@ const Guides = (() => {
 
   const bodySide = [
     part('outline', '体の前側の輪郭（全体）', 125, 235),
-    child('outline', 'frontUp', '前側の上', 120, 147, P('M140 88 C135 110 140 118 128 130 C105 160 95 185 118 205')),
-    child('outline', 'frontDown', '前側の下', 126, 292, P('M118 205 C128 235 118 262 125 300 L135 380')),
+    bend('outline', 'frontUp', '前側の上（胸）', 120, 147, 'M140 88 C135 110 140 118 128 130 C105 160 95 185 118 205',
+      [[140, 88], [128, 130], [108, 172], [118, 205]]),
+    bend('outline', 'frontDown', '前側の下', 126, 292, 'M118 205 C128 235 118 262 125 300 L135 380',
+      [[118, 205], [123, 250], [125, 300], [135, 380]]),
     part('outlineR', '体の後ろ側の輪郭（全体）', 185, 235),
-    child('outlineR', 'backUp', '後ろ側の上', 182, 172, P('M168 85 C172 110 195 125 195 160 C195 205 175 230 178 260')),
-    child('outlineR', 'backDown', '後ろ側の下', 188, 320, P('M178 260 C205 285 200 330 180 345 L178 380')),
+    bend('outlineR', 'backUp', '後ろ側の上', 182, 172, 'M168 85 C172 110 195 125 195 160 C195 205 175 230 178 260',
+      [[168, 85], [190, 128], [194, 175], [180, 225], [178, 260]]),
+    bend('outlineR', 'backDown', '後ろ側の下', 188, 320, 'M178 260 C205 285 200 330 180 345 L178 380',
+      [[178, 260], [197, 308], [180, 345], [178, 380]]),
     part('center', '縦の中心線', 155, 205, L(155, 20, 155, 390, true)),
     part('head', '頭', 150, 55, E(150, 55, 28, 34)),
     ...levels
@@ -154,24 +207,59 @@ const Guides = (() => {
     }
     return out;
   }
-  // 全体の調整値と、部位ごとの調整値(parts)
+  // 全体の調整値と、部位ごとの調整値(parts)、輪郭の点を引っぱった量(shape)
+  const BEND = 80;
   function clean(a) {
-    const parts = {};
+    const parts = {}, shape = {};
     for (const [id, v] of Object.entries((a && a.parts) || {})) parts[id] = cleanOne(v);
-    return { ...cleanOne(a), parts };
+    for (const [key, v] of Object.entries((a && a.shape) || {})) {
+      if (/^\d+,\d+$/.test(key) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) shape[key] = v.map(n => Math.max(-BEND, Math.min(BEND, n)));
+    }
+    return { ...cleanOne(a), parts, shape };
+  }
+  // 部位の調整値。上下だけの線は、ほかの値を使わない
+  const valueOf = (a, p) => {
+    const v = a.parts[p.id] || NEUTRAL;
+    return p.yOnly ? { ...NEUTRAL, y: v.y } : v;
+  };
+
+  // 引っぱれる点の、画面上の位置(線の座標系)と、拡大率。selected があればその線の点だけ
+  function handles(id, adjust, selected) {
+    const g = byId(id), a = clean(adjust);
+    const [W, H] = g.size;
+    const found = new Map();
+    for (const p of g.parts) {
+      if (!p.handles || (selected && p.id !== selected && p.parent !== selected)) continue;
+      const chain = [p, g.parts.find(q => q.id === p.parent)].filter(Boolean).map(q => ({ v: valueOf(a, q), c: q.c }));
+      chain.push({ v: a, c: [W / 2, H / 2] });
+      for (const grip of p.handles) {
+        if (found.has(grip.key)) continue;
+        const o = a.shape[grip.key] || [0, 0];
+        let x = p.points[grip.i][0] + o[0], y = p.points[grip.i][1] + o[1], kx = 1, ky = 1;
+        if (g.flip) x = W - x;
+        chain.forEach(({ v, c }, n) => {
+          const cx = g.flip && n < chain.length - 1 ? W - c[0] : c[0];
+          x = cx + v.x * W + v.s * v.w * (x - cx); y = c[1] + v.y * H + v.s * (y - c[1]);
+          kx *= v.s * v.w; ky *= v.s;
+        });
+        found.set(grip.key, { key: grip.key, x, y, kx: g.flip ? -kx : kx, ky });
+      }
+    }
+    return [...found.values()];
   }
 
-  function overlay(id, adjust, selected) {
+  // grips が true なら、引っぱれる点も描く(線の調整中)
+  function overlay(id, adjust, selected, grips) {
     const g = byId(id), a = clean(adjust);
     const [W, H] = g.size;
     // (cx, cy) を中心に拡大してから、ずらす
     const move = (v, cx, cy) => `translate(${cx + v.x * W} ${cy + v.y * H}) scale(${v.s * v.w} ${v.s}) translate(${-cx} ${-cy})`;
-    const place = p => move(a.parts[p.id] || NEUTRAL, g.flip ? W - p.c[0] : p.c[0], p.c[1]);
+    const place = p => move(valueOf(a, p), g.flip ? W - p.c[0] : p.c[0], p.c[1]);
     const layer = back => g.parts.map(p => {
       const parent = p.parent && g.parts.find(q => q.id === p.parent);
       const on = !!selected && (p.id === selected || p.parent === selected);
       const color = on ? '#ffe14a' : '#5ef2ff';
-      let svg = p.svg;
+      let svg = p.points ? shaped(p, a.shape) : p.svg;
       // 左右反転する角度では文字を出さない
       if (back || g.flip) svg = svg.replace(/<text[^>]*>[^<]*<\/text>/g, '');
       else svg = svg.replace(/<text /g, `<text fill="${color}" stroke="none" font-size="11" `);
@@ -180,8 +268,10 @@ const Guides = (() => {
       return `<g transform="${parent ? place(parent) + ' ' : ''}${place(p)}" ${style}>${svg}</g>`;
     }).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%">` +
-      `<g fill="none" transform="${move(a, W / 2, H / 2)}">${layer(true)}${layer(false)}</g></svg>`;
+      `<g fill="none" transform="${move(a, W / 2, H / 2)}">${layer(true)}${layer(false)}</g>` +
+      (grips ? handles(id, a, selected).map(h => `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5" fill="#ffe14a" stroke="#000" stroke-width="1"/>`).join('') : '') +
+      '</svg>';
   }
 
-  return { list, byId, label, overlay, NEUTRAL, LIMITS, clean };
+  return { list, byId, label, overlay, handles, NEUTRAL, LIMITS, clean };
 })();

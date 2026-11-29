@@ -257,7 +257,18 @@ const Camera = (() => {
     let target = ''; // 空なら全体、それ以外は部位のid
     const current = () => target ? adj.parts[target] || Guides.NEUTRAL : adj;
     function applyGuide() {
-      guideLayer.innerHTML = Guides.overlay(angleId, adj, adjusting ? target : '');
+      guideLayer.innerHTML = Guides.overlay(angleId, adj, adjusting ? target : '', adjusting);
+    }
+    // 選んでいる部位が、上下にだけ動かす線かどうか
+    const partOf = id => guide.parts.find(p => p.id === id);
+    const upDownOnly = () => !!(partOf(target) && partOf(target).yOnly);
+    // 選んだ線の位置と、曲げた形を元に戻す
+    function resetTarget() {
+      const shape = { ...adj.shape };
+      if (target) Guides.handles(angleId, adj, target).forEach(h => { delete shape[h.key]; });
+      const parts = { ...adj.parts };
+      delete parts[target];
+      setGuide(target ? { ...adj, parts, shape } : { ...adj, ...Guides.NEUTRAL });
     }
     // 選んでいる対象(全体か部位)の値を変える
     function change(patch) {
@@ -276,9 +287,13 @@ const Camera = (() => {
       const val = h('span', {});
       const [min, max] = Guides.LIMITS[key];
       const input = h('input', { type: 'range', min, max, step: 0.01, oninput: e => change({ [key]: +e.target.value }) });
-      const sync = () => { input.value = current()[key]; val.textContent = fmt(current()[key]); };
+      const row = h('label', { class: 'slider' }, h('span', {}, label), input, val);
+      const sync = () => {
+        input.value = current()[key]; val.textContent = fmt(current()[key]);
+        row.hidden = key !== 'y' && upDownOnly();
+      };
       adjSliders.push(sync); sync();
-      return h('label', { class: 'slider' }, h('span', {}, label), input, val);
+      return row;
     }
     const percent = v => Math.round(v * 100) + '%';
     const offset = v => String(Math.round(v * 100));
@@ -287,12 +302,13 @@ const Camera = (() => {
     const adjustPanel = h('div', { hidden: true },
       h('label', { class: 'field' }, '動かす線（選んだ線は黄色になります）', targetSelect),
       h('div', { class: 'muted' }, '画面を2本指で拡大・縮小、1本指で移動もできます'),
+      guide.parts.some(p => p.handles) ? h('div', { class: 'muted' }, '黄色の丸い点を指で引っぱると、輪郭の形を変えられます') : null,
       guideSlider('線の大きさ', 's', percent),
       guideSlider('線の横幅', 'w', percent),
       guideSlider('線の左右', 'x', offset),
       guideSlider('線の上下', 'y', offset),
       h('div', { class: 'row' },
-        h('button', { onclick: () => change(Guides.NEUTRAL) }, '選んだ線を戻す'),
+        h('button', { onclick: resetTarget }, '選んだ線を戻す'),
         h('button', { onclick: () => setGuide(Guides.NEUTRAL) }, 'すべて戻す')));
     const adjustBtn = h('button', { onclick: () => {
       adjusting = !adjusting;
@@ -314,7 +330,19 @@ const Camera = (() => {
 
     // 2本指の拡大はいつでも、1本指の移動は「線を調整」中だけ(撮影中の誤操作を防ぐ)
     const pointers = new Map();
+    let grab = null; // 引っぱっている輪郭の点
+    // 指の位置の近く(24px以内)にある、引っぱれる点を返す
+    function handleAt(x, y) {
+      const r = stageBox.getBoundingClientRect(), u = r.width / gw;
+      let best = null, near = 24;
+      for (const p of Guides.handles(angleId, adj, target)) {
+        const d = Math.hypot(r.left + p.x * u - x, r.top + p.y * u - y);
+        if (d < near) { near = d; best = p; }
+      }
+      return best;
+    }
     stageBox.addEventListener('pointerdown', e => {
+      grab = adjusting && !pointers.size ? handleAt(e.clientX, e.clientY) : null;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       stageBox.setPointerCapture(e.pointerId);
     });
@@ -326,20 +354,27 @@ const Camera = (() => {
       pointers.set(e.pointerId, now);
       if (!other) {
         if (!adjusting) return;
+        if (grab) {
+          const u = stageBox.clientWidth / gw, o = adj.shape[grab.key] || [0, 0];
+          setGuide({ ...adj, shape: { ...adj.shape, [grab.key]: [o[0] + (now.x - prev.x) / u / grab.kx, o[1] + (now.y - prev.y) / u / grab.ky] } });
+          return;
+        }
         // 部位は全体の拡大の内側にあるので、その分を割って指の動きに合わせる
         const part = guide.parts.find(p => p.id === target);
         const up = (part && part.parent && adj.parts[part.parent]) || Guides.NEUTRAL;
         const kx = target ? adj.s * adj.w * up.s * up.w : 1, ky = target ? adj.s * up.s : 1;
-        change({ x: current().x + (now.x - prev.x) / stageBox.clientWidth / kx, y: current().y + (now.y - prev.y) / stageBox.clientHeight / ky });
+        const x = upDownOnly() ? current().x : current().x + (now.x - prev.x) / stageBox.clientWidth / kx;
+        change({ x, y: current().y + (now.y - prev.y) / stageBox.clientHeight / ky });
         return;
       }
+      grab = null;
       const o = other[1];
       const before = Math.hypot(prev.x - o.x, prev.y - o.y), after = Math.hypot(now.x - o.x, now.y - o.y);
       if (before <= 10) return;
-      if (adjusting) change({ s: current().s * after / before });
+      if (adjusting) { if (!upDownOnly()) change({ s: current().s * after / before }); }
       else setGuide({ ...adj, s: adj.s * after / before });
     });
-    const release = e => pointers.delete(e.pointerId);
+    const release = e => { pointers.delete(e.pointerId); grab = null; };
     stageBox.addEventListener('pointerup', release);
     stageBox.addEventListener('pointercancel', release);
 

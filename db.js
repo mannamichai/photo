@@ -45,11 +45,6 @@ const DB = (() => {
         list.forEach(p => t.objectStore('photos').delete(p.id));
         t.objectStore('cases').delete(id);
       });
-    },
-    // 復元はまとめて1回で書き込み、途中失敗なら何も変えない
-    importAll: (cases, photos) => run(['cases', 'photos'], 'readwrite', t => {
-      cases.forEach(c => t.objectStore('cases').put(c));
-      photos.forEach(p => t.objectStore('photos').put(p));
-    })
+    }
   };
 })();
