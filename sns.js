@@ -162,7 +162,7 @@ const Sns = (() => {
   const GAP = 12;
   const noCrop = () => ({ w: 1, h: 1, linked: true, z: [1, 1], x: [0.5, 0.5], y: [0.5, 0.5] });
   // 2枚を切り抜いて左右に並べる。parts には、元の写真のどこを使ったかを残す
-  function compose(canvas, { photos, labels, W, H, crop, labelScale = 1 }) {
+  function compose(canvas, { photos, labels, W, H, crop }) {
     const fw = Math.round(W * crop.w), fh = Math.round(H * crop.h);
     canvas.width = fw * 2 + GAP; canvas.height = fh;
     const c = canvas.getContext('2d');
@@ -171,15 +171,17 @@ const Sns = (() => {
       const z = crop.z[i], sw = fw / z, sh = fh / z, sx = (W - sw) * crop.x[i], sy = (H - sh) * crop.y[i];
       const k = photo.width / W, dx = i * (fw + GAP);
       c.drawImage(photo, sx * k, sy * k, sw * k, sh * k, dx, 0, fw, fh);
-      let size = Math.max(24, Math.round(fw * 0.037)) * labelScale;
-      c.font = `bold ${size}px sans-serif`;
-      // 左右を細く切っても、見出しが写真の幅に収まるようにする
-      const fit = (fw - 40) / (c.measureText(labels[i]).width + size * 0.8);
-      if (fit < 1) { size *= fit; c.font = `bold ${size}px sans-serif`; }
-      const width = c.measureText(labels[i]).width + size * 0.8;
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(dx + 20, 20, width, size * 1.5);
-      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], dx + 20 + size * 0.4, 20 + size * 0.77);
-      return { z, sx, sy, dx };
+      const set = Labels.get();
+      if (set.show) {
+        let size = Math.max(24, Math.round(fw * 0.037)) * set.size;
+        c.font = `bold ${size}px sans-serif`;
+        // 左右を細く切っても、見出しが写真の幅に収まるようにする
+        const fit = (fw - 40) / (c.measureText(labels[i]).width + size * 0.8);
+        if (fit < 1) { size *= fit; c.font = `bold ${size}px sans-serif`; }
+        const width = c.measureText(labels[i]).width + size * 0.8, at = Labels.place(dx, fw, fh, width, size * 1.5);
+        c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(at.x, at.y, width, size * 1.5);
+        c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], at.x + size * 0.4, at.y + size * 0.77);
+      }      return { z, sx, sy, dx };
     });
     return { canvas, parts, W, H, fw, full: W * 2 + GAP };
   }
@@ -267,7 +269,7 @@ const Sns = (() => {
     }
     function draw() {
       // 写真の高さを上げた分は、左右を切って縦長にする(2枚とも同じ。引き伸ばさない)
-      view = compose(composed, { ...source, labelScale: LabelSize.get(), crop: { ...crop, w: crop.w / (s.tall[s.size] || 1) } });
+      view = compose(composed, { ...source, crop: { ...crop, w: crop.w / (s.tall[s.size] || 1) } });
       render(canvas, s, view, bg, masks, picture);
       // 開いているタブのものがあるときは、仕上がりの上を指でなぞって動かせるようにする
       canvas.classList.toggle('masking', tab === 'mask' ? masks.length > 0 : tab === 'items' ? s.items.length > 0 : tab === 'text' && canvas.textBoxes.length > 0);
@@ -619,24 +621,24 @@ const Sns = (() => {
         card('写真の切り抜き',
           h('p', { class: 'muted' }, '余分な背景は「見せる横幅・高さ」で切り、拡大と位置で合わせます。比較として正しく伝わるよう、2枚は同じ倍率が基本です。'),
           cropList),
-        card('明るさ・色味',
-          h('p', { class: 'muted' }, '比較画面の調整と同じ値です。ここで変えると比較画面にも反映されます。'),
-          toneList),
-        card('BEFORE・AFTERの文字',
-          h('p', { class: 'muted' }, '比較画面と共通の大きさです。'),
-          LabelSize.slider(draw)),
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
           h('label', { class: 'slider' }, h('span', {}, '高さ'), tallInput),
           slider('上下の位置', s, 'y', 0.2, 0.8, 0.005),
           h('p', { class: 'muted' }, '高さを上げると、写真の左右を切って縦長にします。顔の位置は上の「左右の位置」で合わせてください。'),
           h('label', { class: 'check' }, frameCheck, h('span', {}, '写真の枠を付ける')),
-          h('div', { class: 'sns-frame' }, frameWidth, frameColor)))],
+          h('div', { class: 'sns-frame' }, frameWidth, frameColor)),
+        card('明るさ・色味',
+          h('p', { class: 'muted' }, '比較画面の調整と同じ値です。ここで変えると比較画面にも反映されます。'),
+          toneList))],
       items: ['画像', card('画像を重ねる',
         h('p', { class: 'muted' }, '四角は文字の後ろの帯などに使えます。画像はロゴなどを重ねられます。仕上がりの上で、指で動かせます。'),
         itemList, h('div', { class: 'row' }, addRect, h('button', { onclick: () => imageInput.click() }, '画像を重ねる'), imageInput))],
-      text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '「高さ」と「位置」で置く場所を決めます。仕上がりの上で、指で動かすこともできます。'), textList,
-        h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加'))],
+      text: ['文字', h('div', {}, card('タイトル・文字', h('p', { class: 'muted' }, '「高さ」と「位置」で置く場所を決めます。仕上がりの上で、指で動かすこともできます。'), textList,
+        h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加')),
+        card('BEFORE・AFTERの文字',
+          h('p', { class: 'muted' }, '写真に入る見出しです。比較画面と共通の設定です。'),
+          Labels.controls(draw)))],
       mask: ['隠す', card('隠す',
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
         maskList,
@@ -655,7 +657,7 @@ const Sns = (() => {
 
     // 携帯は上から順に、広い画面は左に仕上がり、右にタブと設定を並べる
     const page = h('div', { class: 'page sns-page' },
-      h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('button', { class: 'top-btn', onclick: () => { clearTimeout(saveTimer); store(s); onHome(); } }, 'TOP'), h('h1', {}, 'SNS投稿画像')),
+      h('header', {}, h('button', { class: 'top-btn', onclick: () => { clearTimeout(saveTimer); store(s); onHome(); } }, 'TOP'), h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('h1', {}, 'SNS投稿画像')),
       h('div', { class: 'sns-layout' },
         h('div', { class: 'sns-stage' }, canvas, h('div', { class: 'sns-tabs', role: 'tablist' }, ...tabButtons)),
         h('div', { class: 'sns-side' },

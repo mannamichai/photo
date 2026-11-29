@@ -29,27 +29,47 @@ const Stages = (() => {
   return { list, name, numbered, fromText, afterLabel: id => name(id) };
 })();
 
-// 画像に入る BEFORE・AFTER の文字の大きさ(倍率)。比較画面と投稿画像で共通で、端末に覚える
-const LabelSize = (() => {
-  const KEY = 'label-size';
-  let value = 1.5;
-  try { value = +localStorage.getItem(KEY) || value; } catch { /* 覚えていなければ初めの大きさ */ }
-  return {
-    get: () => value,
-    set(v) { value = v; try { localStorage.setItem(KEY, v); } catch { /* 覚えられなくても反映はする */ } },
-    // つまみ。changed は動かすたびに呼ぶ。sync() で今の値に合わせ直せる
-    slider(changed) {
-      const val = h('span', {});
-      const input = h('input', { type: 'range', min: 0.8, max: 3, step: 0.05, 'aria-label': 'BEFORE・AFTERの文字の大きさ', oninput: e => { LabelSize.set(+e.target.value); sync(); changed(); } });
-      const sync = () => { input.value = value; val.textContent = Math.round(value * 100) + '%'; };
-      sync();
-      const el = h('label', { class: 'slider' }, h('span', {}, '大きさ'), input, val);
-      el.sync = sync;
-      return el;
-    }
-  };
+// 画像に入る BEFORE・AFTER の文字の設定(大きさ・位置・表示するか)。比較画面と投稿画像で共通で、端末に覚える
+const Labels = (() => {
+  const KEY = 'label-style', FIRST = { size: 1.5, show: true, v: 'top', h: 'left' };
+  let value = { ...FIRST };
+  try { value = { ...FIRST, size: +localStorage.getItem('label-size') || FIRST.size, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* 覚えていなければ初めの設定 */ }
+  function set(patch) {
+    value = { ...value, ...patch };
+    try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* 覚えられなくても反映はする */ }
+  }
+  // 見出しの箱(幅 w、高さ height)を、左端 x0・幅 W・高さ H の写真のどこに置くか。side を渡すと左右はそれに固定する
+  const place = (x0, W, H, w, height, side = value.h) => ({
+    x: x0 + (side === 'left' ? 20 : side === 'right' ? W - w - 20 : (W - w) / 2),
+    y: value.v === 'top' ? 20 : H - height - 20
+  });
+  // 設定の部品。changed は変えるたびに呼ぶ。sync() で今の設定に合わせ直せる
+  function controls(changed) {
+    const syncs = [];
+    const sync = () => syncs.forEach(f => f());
+    const apply = patch => { set(patch); sync(); changed(); };
+    const choice = (title, key, options) => {
+      const buttons = options.map(([v, name]) => h('button', { onclick: () => apply({ [key]: v }) }, name));
+      syncs.push(() => buttons.forEach((b, i) => {
+        const on = value[key] === options[i][0];
+        b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', String(on));
+      }));
+      return h('div', { class: 'sns-place' }, h('span', {}, title), h('div', { class: 'tabs' }, ...buttons));
+    };
+    const val = h('span', {});
+    const input = h('input', { type: 'range', min: 0.8, max: 3, step: 0.05, 'aria-label': 'BEFORE・AFTERの文字の大きさ', oninput: e => apply({ size: +e.target.value }) });
+    syncs.push(() => { input.value = value.size; val.textContent = Math.round(value.size * 100) + '%'; });
+    const el = h('div', { class: 'label-controls' },
+      choice('表示', 'show', [[true, 'する'], [false, 'しない']]),
+      h('label', { class: 'slider' }, h('span', {}, '大きさ'), input, val),
+      choice('上下', 'v', [['top', '上'], ['bottom', '下']]),
+      choice('左右', 'h', [['left', '左'], ['center', '中央'], ['right', '右']]));
+    el.sync = sync;
+    sync();
+    return el;
+  }
+  return { get: () => value, place, controls };
 })();
-
 // 共有メニュー(iPhone/Android)が使えれば使い、なければダウンロードする
 async function deliver(blob, filename) {
   const file = new File([blob], filename, { type: blob.type });
