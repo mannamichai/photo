@@ -202,7 +202,7 @@ const Drive = (() => {
     let id = await find(`appProperties has { key='photoId' and value=${quote(photo.id)} } and ${quote(parent)} in parents`);
     if (!id) {
       const meta = {
-        name: `${safeName(kase.code)}_${Stages.name(photo.stage)}_${safeName(Guides.label(photo.angleId, kase))}_${stamp(photo.takenAt)}.jpg`,
+        name: `${safeName(kase.code)}_${safeName(Stages.name(photo.stage))}_${safeName(Guides.label(photo.angleId, kase))}_${stamp(photo.takenAt)}.jpg`,
         parents: [parent], appProperties: { photoId: photo.id }
       };
       const boundary = 'shorei' + uid();

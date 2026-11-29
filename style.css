@@ -32,6 +32,9 @@ details.card summary { font-size: 15px; font-weight: 700; cursor: pointer; }
 details.card[open] { padding-bottom: 0; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .row > .grow { flex: 1; }
+.after-form { flex-wrap: nowrap; margin-bottom: 8px; }
+.after-form .grow { min-width: 0; }
+.after-form button { flex: none; }
 .muted { color: #555; font-size: 13px; line-height: 1.8; }
 .case { display: block; position: relative; width: 100%; text-align: left; border: 0; padding: 12px 36px 12px 14px; margin-bottom: 8px; }
 .case::after { content: "→"; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); }
@@ -89,13 +92,16 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
 }
 
 /* 比較画面 */
-.cmp { position: relative; background: #000; overflow: hidden; }
-.cmp canvas { display: block; width: 100%; height: auto; }
+.cmp { position: relative; overflow: hidden; }
+.cmp canvas { display: block; width: 100%; height: auto; margin: 0 auto; }
 .cmp canvas.swipe { touch-action: pan-y; cursor: ew-resize; }
 .cmp ~ .card { margin-top: 24px; }
 /* SNS投稿画像。仕上がりを上に残したまま、下の設定を変えられる */
 .sns-stage { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 8px 0; }
-.sns-preview { display: block; max-width: 100%; max-height: 42vh; margin: 0 auto; border: 1px solid #000; }
+.sns-preview { display: block; max-width: 100%; max-height: 38vh; margin: 0 auto; border: 1px solid #000; }
+.sns-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.sns-tabs button { min-height: 38px; padding: 4px 6px; font-size: 12px; border-color: transparent; }
+.sns-tabs button.on { color: #fff; background: #c8430f; border-color: #c8430f; }
 .sns-preview.masking { touch-action: none; cursor: move; }
 .sns-text h3 { font-size: 14px; margin: 0 0 8px; }
 .sns-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 14px; }

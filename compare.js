@@ -4,7 +4,7 @@ const Compare = (() => {
     const guide = Guides.byId(angleId);
     const photos = (await DB.photos(kase.id)).filter(p => p.angleId === angleId).sort((a, b) => b.takenAt - a.takenAt);
     const befores = photos.filter(p => p.stage === 'before');
-    const afters = photos.filter(p => p.stage !== 'before').sort((a, b) => Stages.order(b.stage) - Stages.order(a.stage) || b.takenAt - a.takenAt);
+    const afters = photos.filter(p => p.stage !== 'before'); // 新しく撮った順
     if (!befores.length || !afters.length) return onClose();
 
     const W = guide.size[0] * 4, H = guide.size[1] * 4;
@@ -105,7 +105,10 @@ const Compare = (() => {
     const modeBtns = [['side', '左右に並べる'], ['wipe', 'スライド比較'], ['over', '重ねる']].map(([m, text]) =>
       h('button', { class: m === mode ? 'on' : '', onclick: e => {
         mode = m; modeBtns.forEach(b => { b.className = ''; }); e.target.className = 'on';
-        mixRow.hidden = m === 'side'; canvas.classList.toggle('swipe', m !== 'side'); draw();
+        mixRow.hidden = m === 'side'; canvas.classList.toggle('swipe', m !== 'side');
+        // スライドと重ね合わせは1枚なので、左右に並べたときの1枚と同じ大きさ(高さ)で中央に出す
+        canvas.style.width = m === 'side' ? '' : `${W / (W * 2 + 12) * 100}%`;
+        draw();
       } }, text));
 
     // 写真の上を左右になぞると「B ⇔ A」のつまみと同じように動く。写真の位置は変えない

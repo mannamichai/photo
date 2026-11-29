@@ -21,7 +21,12 @@ const Stages = (() => {
     const same = photos.filter(p => p.stage === photo.stage).sort((a, b) => a.takenAt - b.takenAt);
     return same.length > 1 ? `${name(photo.stage)} ${same.findIndex(p => p.id === photo.id) + 1}` : name(photo.stage);
   };
-  return { list, name, numbered, order: id => list.findIndex(s => s[0] === id), afterLabel: id => name(id) };
+  // 入力された時期。以前の選択肢と同じ言葉は同じ時期として扱い、それ以外は入力した言葉をそのまま使う
+  const fromText = text => {
+    const value = text.trim();
+    return (list.find(s => s[1] === value || s[0] === value) || [value])[0];
+  };
+  return { list, name, numbered, fromText, afterLabel: id => name(id) };
 })();
 
 // 共有メニュー(iPhone/Android)が使えれば使い、なければダウンロードする
@@ -97,7 +102,7 @@ const App = (() => {
         h('img', { src: objectUrl(p.blob), alt: '症例写真' }),
         h('div', { class: 'row' },
           h('button', { class: 'primary grow', onclick: () => { done(); shoot(p.angleId, p.stage); } }, '同じ時期にもう1枚撮る'),
-          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${stage.replace(' ', '-')}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, 'ダウンロード'),
+          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${safeName(stage).replace(' ', '-')}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, 'ダウンロード'),
           h('button', { class: 'danger', onclick: async () => {
             if (!confirm('この写真を削除します。元に戻せません。')) return;
             await DB.deletePhoto(p.id); done(); detail(caseId);
@@ -111,7 +116,9 @@ const App = (() => {
       const mine = photos.filter(p => p.angleId === g.id);
       const hasBefore = mine.some(p => p.stage === 'before'), hasAfter = mine.some(p => p.stage !== 'before');
       // ビフォアと撮影済みの時期に加え、次に撮る時期の選択欄を出す
-      const used = Stages.list.filter(([id]) => id === 'before' || mine.some(p => p.stage === id));
+      // アフターは、その時期を最初に撮った順に並べる
+      const afterStages = [...mine].sort((a, b) => a.takenAt - b.takenAt).map(p => p.stage).filter(s => s !== 'before');
+      const used = ['before', ...new Set(afterStages)].map(id => [id, Stages.name(id)]);
       // 時期ごとに、撮った順の写真と、もう1枚追加する枠を並べる
       const thumbs = used.flatMap(([id, name]) => {
         const shots = mine.filter(p => p.stage === id).sort((a, b) => a.takenAt - b.takenAt).map(p => {
@@ -120,9 +127,15 @@ const App = (() => {
         });
         return [...shots, h('button', { class: 'thumb empty', onclick: () => shoot(g.id, id) }, h('div', { class: 'ph' }, '＋'), shots.length ? `${name}を追加` : name)];
       });
-      const add = h('select', { onchange: e => e.target.value && shoot(g.id, e.target.value) },
-        h('option', { value: '' }, 'アフターを撮る…'),
-        ...Stages.list.slice(1).map(([id, name]) => h('option', { value: id }, name)));
+      // アフターの時期は自由に入力する。この症例で使った言葉は候補に出す
+      const when = h('input', { maxlength: 20, placeholder: '時期を入力（例: 10日後）', 'aria-label': 'アフターの時期', list: 'stage-names', enterkeyhint: 'go' });
+      const add = h('form', { class: 'row after-form', onsubmit: e => {
+        e.preventDefault();
+        const stage = Stages.fromText(when.value);
+        if (!stage) { when.focus(); return alert('アフターの時期を入力してください（例: 直後、10日後、抜糸後）'); }
+        if (stage === 'before') return alert('ビフォアは「ビフォア」の ＋ から撮影してください');
+        shoot(g.id, stage);
+      } }, h('div', { class: 'grow' }, when), h('button', { type: 'submit' }, 'アフターを撮る'));
       const title = h('h2', {}, Guides.label(g.id, kase));
       let rename = null;
       if (g.custom) {
@@ -137,8 +150,8 @@ const App = (() => {
       return { g, count: mine.length, el: h('div', { class: 'card' },
         title, rename,
         h('div', { class: 'thumbs' }, ...thumbs),
+        add,
         h('div', { class: 'row' },
-          h('div', { class: 'grow' }, add),
           h('button', { class: 'primary', disabled: !(hasBefore && hasAfter), onclick: () => { reset(); Compare.open(root, { kase, angleId: g.id, onClose: () => detail(caseId) }); } }, '比較する'))) };
     });
 
@@ -173,6 +186,7 @@ const App = (() => {
       h('header', { class: 'case-head' }, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code),
         h('div', { class: 'groups', role: 'tablist' }, ...tabs)),
       Drive.panel(caseId), shown,
+      h('datalist', { id: 'stage-names' }, ...[...new Set(photos.map(p => p.stage).filter(s => s !== 'before'))].map(s => h('option', { value: Stages.name(s) }))),
       h('button', { class: 'danger', onclick: async () => {
         if (!confirm(`症例「${kase.code}」と写真${photos.length}枚を削除します。元に戻せません。`)) return;
         await DB.deleteCase(caseId); home();
