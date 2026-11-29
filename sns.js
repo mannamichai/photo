@@ -108,6 +108,8 @@ const Sns = (() => {
     const s = Math.max(W / img.width, H / img.height);
     c.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
   }
+  // 文字を左右に寄せるときに、外枠との間に空ける幅(画像の横幅に対する割合)
+  const MARGIN = 0.08;
   // align: 左寄せなら x は文字の左端、右寄せなら右端、中央なら中心の位置
   function drawText(c, t, W, H) {
     if (!t.text.trim()) return null;
@@ -118,8 +120,9 @@ const Sns = (() => {
     let size = t.size;
     c.font = `bold ${size}px ${family}`;
     const widest = () => Math.max(...lines.map(l => c.measureText(l).width));
-    // 横にはみ出す場合は、入る大きさまで小さくする
-    if (widest() > W * 0.9) { size *= W * 0.9 / widest(); c.font = `bold ${size}px ${family}`; }
+    // 横にはみ出す場合は、左右に余白が残る大きさまで小さくする
+    const room = W * (1 - MARGIN * 2);
+    if (widest() > room) { size *= room / widest(); c.font = `bold ${size}px ${family}`; }
     const gap = size * 1.35, x = W * t.x, top = H * t.y - gap * (lines.length - 1) / 2;
     const width = widest(), left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
     if (t.band) {
@@ -350,20 +353,15 @@ const Sns = (() => {
       });
     }
 
-    // 段落の揃え。選ぶと、その側の端(中央は真ん中)に文字を寄せる
-    const ALIGNS = [['left', '左寄せ', 0.07, 'M3 6h18M3 11h11M3 16h18M3 21h11'], ['center', '中央揃え', 0.5, 'M3 6h18M7 11h10M3 16h18M7 21h10'], ['right', '右寄せ', 0.93, 'M3 6h18M10 11h11M3 16h18M10 21h11']];
-    function alignButtons(t) {
-      const buttons = ALIGNS.map(([value, name, x, path]) => {
-        const b = h('button', { 'aria-label': name, title: name, 'aria-pressed': String(t.align === value), class: t.align === value ? 'on' : '', onclick: () => {
-          t.align = value; t.x = x;
-          renderTexts(); changed();
-        } });
-        b.innerHTML = `<svg viewBox="0 0 24 27" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${path}"/></svg>`;
-        return b;
-      });
-      return h('div', { class: 'tabs' }, ...buttons);
+    // 置く位置。左・右は外枠から余白を空けて寄せる。上下や細かい位置は、仕上がりの上で動かす
+    const PLACES = [['left', '左', MARGIN], ['center', '中央', 0.5], ['right', '右', 1 - MARGIN]];
+    function placeButtons(t) {
+      const buttons = PLACES.map(([value, name, x]) => h('button', { 'aria-pressed': String(t.align === value), class: t.align === value ? 'on' : '', onclick: () => {
+        t.align = value; t.x = x;
+        renderTexts(); changed();
+      } }, name));
+      return h('div', { class: 'sns-place' }, h('span', {}, '位置'), h('div', { class: 'tabs' }, ...buttons));
     }
-
     const textList = h('div', {});
     function renderTexts() {
       textList.replaceChildren(...s.texts.map((t, i) => {
@@ -377,15 +375,9 @@ const Sns = (() => {
         ink.querySelector('input').addEventListener('input', () => { t.picked = true; });
         return h('div', { class: 'sns-text' },
           h('label', { class: 'field' }, fixed ? fixed.name : `追加の文字 ${i - 1}`, area),
-          // 左につまみ、右に色・段落・書体。狭い画面では縦に並ぶ
-          h('div', { class: 'sns-textrow' },
-            h('div', { class: 'sns-bars' },
-              slider('大きさ', t, 'size', 20, 140, 1),
-              slider('上下', t, 'y', 0.02, 0.98, 0.005),
-              slider('左右', t, 'x', 0.05, 0.95, 0.005)),
-            h('div', { class: 'sns-style' },
-              h('div', { class: 'row' }, ink, h('div', { class: 'sns-align' }, h('span', {}, '段落'), alignButtons(t))),
-              h('label', { class: 'field' }, '書体', font))),
+          slider('大きさ', t, 'size', 20, 140, 1),
+          placeButtons(t),
+          h('div', { class: 'sns-style' }, ink, h('label', { class: 'field' }, '書体', font)),
           h('div', { class: 'row' }, toggle('文字の下に帯', t, 'band'),
             fixed ? null : h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
       }));
@@ -596,7 +588,7 @@ const Sns = (() => {
       items: ['画像', card('画像を重ねる',
         h('p', { class: 'muted' }, '四角は文字の後ろの帯などに使えます。画像はロゴなどを重ねられます。仕上がりの上で、指で動かせます。'),
         itemList, h('div', { class: 'row' }, addRect, h('button', { onclick: () => imageInput.click() }, '画像を重ねる'), imageInput))],
-      text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '仕上がりの上で、指で動かせます。'), textList,
+      text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '「位置」で左・中央・右を選びます。上下や細かい位置は、仕上がりの上で指で動かして調整します。'), textList,
         h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加'))],
       mask: ['隠す', card('隠す',
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
