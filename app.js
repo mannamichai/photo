@@ -16,7 +16,12 @@ const safeName = s => String(s).replace(/[\\/:*?"<>|]/g, '_');
 const Stages = (() => {
   const list = [['before', 'ビフォア'], ['d0', '直後'], ['w1', '1週間後'], ['m1', '1ヶ月後'], ['m3', '3ヶ月後'], ['m6', '6ヶ月後'], ['y1', '1年後']];
   const name = id => (list.find(s => s[0] === id) || [id, id])[1];
-  return { list, name, order: id => list.findIndex(s => s[0] === id), afterLabel: id => name(id) };
+  // 同じ時期に複数枚あるときは、撮った順に番号を付ける(photos は同じ角度の写真)
+  const numbered = (photo, photos) => {
+    const same = photos.filter(p => p.stage === photo.stage).sort((a, b) => a.takenAt - b.takenAt);
+    return same.length > 1 ? `${name(photo.stage)} ${same.findIndex(p => p.id === photo.id) + 1}` : name(photo.stage);
+  };
+  return { list, name, numbered, order: id => list.findIndex(s => s[0] === id), afterLabel: id => name(id) };
 })();
 
 // 共有メニュー(iPhone/Android)が使えれば使い、なければダウンロードする
@@ -56,7 +61,7 @@ const App = (() => {
       const value = code.value.trim();
       if (!value) return;
       if (cases.some(c => c.code === value)) return alert('同じ患者IDの症例があります。別の症例にする場合は A-0001-2 のように分けてください。');
-      const c = { id: uid(), code: value, memo: '', consent: false, createdAt: Date.now() };
+      const c = { id: uid(), code: value, createdAt: Date.now() };
       await DB.putCase(c); detail(c.id);
     } },
       h('h2', {}, '新しい症例'),
@@ -79,12 +84,13 @@ const App = (() => {
     function viewPhoto(p) {
       const dlg = h('dialog', {});
       const done = () => { dlg.close(); dlg.remove(); };
+      const stage = Stages.numbered(p, photos.filter(x => x.angleId === p.angleId));
       dlg.append(
-        h('p', {}, `${Stages.name(p.stage)} / ${Guides.label(p.angleId, kase)} / ${formatDate(p.takenAt)}`),
+        h('p', {}, `${stage} / ${Guides.label(p.angleId, kase)} / ${formatDate(p.takenAt)}`),
         h('img', { src: objectUrl(p.blob), alt: '症例写真' }),
         h('div', { class: 'row' },
-          h('button', { class: 'primary grow', onclick: () => { done(); shoot(p.angleId, p.stage); } }, 'もう一度撮る'),
-          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${Stages.name(p.stage)}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, 'ダウンロード'),
+          h('button', { class: 'primary grow', onclick: () => { done(); shoot(p.angleId, p.stage); } }, '同じ時期にもう1枚撮る'),
+          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${stage.replace(' ', '-')}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, 'ダウンロード'),
           h('button', { class: 'danger', onclick: async () => {
             if (!confirm('この写真を削除します。元に戻せません。')) return;
             await DB.deletePhoto(p.id); done(); detail(caseId);
@@ -99,11 +105,13 @@ const App = (() => {
       const hasBefore = mine.some(p => p.stage === 'before'), hasAfter = mine.some(p => p.stage !== 'before');
       // ビフォアと撮影済みの時期に加え、次に撮る時期の選択欄を出す
       const used = Stages.list.filter(([id]) => id === 'before' || mine.some(p => p.stage === id));
-      const thumbs = used.map(([id, name]) => {
-        const p = mine.find(x => x.stage === id);
-        return p
-          ? h('button', { class: 'thumb', onclick: () => viewPhoto(p) }, h('img', { src: objectUrl(p.blob), alt: name }), name)
-          : h('button', { class: 'thumb empty', onclick: () => shoot(g.id, id) }, h('div', { class: 'ph' }, '＋'), name);
+      // 時期ごとに、撮った順の写真と、もう1枚追加する枠を並べる
+      const thumbs = used.flatMap(([id, name]) => {
+        const shots = mine.filter(p => p.stage === id).sort((a, b) => a.takenAt - b.takenAt).map(p => {
+          const text = Stages.numbered(p, mine);
+          return h('button', { class: 'thumb', onclick: () => viewPhoto(p) }, h('img', { src: objectUrl(p.blob), alt: text }), text);
+        });
+        return [...shots, h('button', { class: 'thumb empty', onclick: () => shoot(g.id, id) }, h('div', { class: 'ph' }, '＋'), shots.length ? `${name}を追加` : name)];
       });
       const add = h('select', { onchange: e => e.target.value && shoot(g.id, e.target.value) },
         h('option', { value: '' }, 'アフターを撮る…'),
@@ -135,16 +143,8 @@ const App = (() => {
       return h('details', { class: 'card', open: !taken.length && name === '顔' }, h('summary', {}, `${name}の角度を追加（${rest.length}）`), h('p', {}), ...rest.map(a => a.el));
     });
 
-    const memo = h('textarea', { rows: 3, maxlength: 2000, placeholder: '照明の位置、撮影距離、立ち位置など' }); memo.value = kase.memo || '';
-    const consent = h('input', { type: 'checkbox', style: 'width:auto;min-height:0;margin-right:8px' }); consent.checked = !!kase.consent;
-    const persist = () => { Object.assign(kase, { memo: memo.value, consent: consent.checked }); DB.putCase(kase).catch(e => alert(e.message)); };
-    [memo, consent].forEach(el => el.addEventListener('change', persist));
-
     root.replaceChildren(h('div', { class: 'page' },
       h('header', {}, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code)),
-      h('div', { class: 'card' },
-        h('label', { class: 'field' }, '撮影条件メモ', memo),
-        h('label', {}, consent, '写真撮影・利用の同意を確認した')),
       Drive.panel(caseId),
       ...taken.map(a => a.el), ...groups.filter(Boolean),
       h('button', { class: 'danger', onclick: async () => {

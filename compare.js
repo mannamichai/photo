@@ -120,7 +120,7 @@ const Compare = (() => {
     canvas.addEventListener('pointerup', () => { swiping = false; });
     canvas.addEventListener('pointercancel', () => { swiping = false; });
 
-    const optionText = p =>`${Stages.name(p.stage)} ${formatDate(p.takenAt)}`;
+    const optionText = p => `${Stages.numbered(p, photos)} ${new Date(p.takenAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
     const picker = (list, onPick) => h('select', { onchange: e => onPick(list.find(p => p.id === e.target.value)) },
       ...list.map(p => h('option', { value: p.id }, optionText(p))));
 
