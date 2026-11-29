@@ -1,4 +1,4 @@
-// 比較画面。左右並べ・スライド切替・重ね合わせと、ビフォア・アフターの位置微調整。
+// 比較画面。左右並べ・スライド切替・重ね合わせと、ビフォア・アフターの位置・明るさ・色味の微調整。
 const Compare = (() => {
   // post が true なら、開いてすぐ SNS投稿画像の画面にする
   async function open(root, { kase, angleId, onClose, post }) {
@@ -25,6 +25,48 @@ const Compare = (() => {
       c.restore();
     }
     const NONE = { x: 0, y: 0, scale: 1, rot: 0 };
+
+    // 撮影状態による明るさや色味の違いを、ビフォア・アフター別々に直す。元の写真は変えない
+    const PLAIN = { light: 1, warm: 0 };
+    let bTone = { ...PLAIN }, aTone = { ...PLAIN };
+    const toneOf = side => side === 'before' ? bTone : aTone;
+    const adjusted = side => toneOf(side).light !== 1 || toneOf(side).warm !== 0;
+    // 調整した写真がどれか分かる表示。どちらも調整していなければ空
+    function noteText() {
+      const sides = ['before', 'after'].filter(adjusted).map(s => s.toUpperCase());
+      return sides.length ? `明るさ・色味を調整しています（${sides.join('・')}）` : '';
+    }
+    const cache = {};
+    function toned(side) {
+      const bmp = side === 'before' ? bBmp : aBmp;
+      if (!adjusted(side)) return bmp;
+      const tone = toneOf(side);
+      const key = `${tone.light}|${tone.warm}`;
+      const saved = cache[side];
+      if (saved && saved.bmp === bmp && saved.key === key) return saved.canvas;
+      const c = saved ? saved.canvas : document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(bmp, 0, 0);
+      const data = x.getImageData(0, 0, c.width, c.height), d = data.data;
+      // 明るさは暗い部分ほど持ち上げる(白飛びを防ぐ)。色味は赤と青の強さを逆に動かす
+      const table = gain => Uint8ClampedArray.from({ length: 256 }, (_, v) => 255 * Math.pow(v / 255, 1 / tone.light) * gain);
+      const r = table(1 + tone.warm / 200), g = table(1), b = table(1 - tone.warm / 200);
+      for (let i = 0; i < d.length; i += 4) { d[i] = r[d[i]]; d[i + 1] = g[d[i + 1]]; d[i + 2] = b[d[i + 2]]; }
+      x.putImageData(data, 0, 0);
+      cache[side] = { bmp, key, canvas: c };
+      return c;
+    }
+    // 調整したことが分かる表示を、画像の下に入れる
+    function note(c, width) {
+      const text = noteText();
+      if (!text) return;
+      c.save(); c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(text).width + 28;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect((width - w) / 2, H - 60, w, 44);
+      c.fillStyle = '#fff'; c.fillText(text, width / 2, H - 38);
+      c.restore();
+    }
     function panel(c, bmp, a, dx) {
       c.save(); c.beginPath(); c.rect(dx, 0, W, H); c.clip();
       paint(c, bmp, a, dx);
@@ -38,10 +80,11 @@ const Compare = (() => {
     }
     function sideBySide(c) {
       c.fillStyle = '#000'; c.fillRect(0, 0, W * 2 + 12, H);
-      panel(c, bBmp, bAdj, 0);
-      panel(c, aBmp, adj, W + 12);
+      panel(c, toned('before'), bAdj, 0);
+      panel(c, toned('after'), adj, W + 12);
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
+      note(c, W * 2 + 12);
     }
     function draw() {
       if (!bBmp || !aBmp) return;
@@ -49,13 +92,13 @@ const Compare = (() => {
       canvas.height = H;
       if (mode === 'side') return sideBySide(ctx);
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-      paint(ctx, bBmp, bAdj);
+      paint(ctx, toned('before'), bAdj);
       ctx.save();
       if (mode === 'wipe') {
         ctx.beginPath(); ctx.rect(W * mix, 0, W * (1 - mix), H); ctx.clip();
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
       } else ctx.globalAlpha = mix;
-      paint(ctx, aBmp, adj);
+      paint(ctx, toned('after'), adj);
       ctx.restore();
       if (mode === 'wipe') {
         ctx.fillStyle = '#fff'; ctx.fillRect(W * mix - 3, 0, 6, H);
@@ -63,6 +106,7 @@ const Compare = (() => {
         ctx.font = 'bold 44px sans-serif';
         label(ctx, 'AFTER', W - ctx.measureText('AFTER').width - 56);
       }
+      note(ctx, W);
     }
 
     async function load() {
@@ -73,6 +117,8 @@ const Compare = (() => {
       bAdj = { ...NONE, ...before.align };
       // アフターの微調整値は、合わせた相手のビフォアが同じときだけ使う
       adj = after.align && after.align.beforeId === before.id ? { ...after.align } : { ...NONE };
+      bTone = { ...PLAIN, ...before.tone };
+      aTone = { ...PLAIN, ...after.tone };
       syncSliders(); draw();
     }
 
@@ -83,13 +129,22 @@ const Compare = (() => {
       clearTimeout(saveTimer);
       const list = [...unsaved];
       unsaved.clear();
-      return Promise.all(list.map(([id, align]) => DB.patchPhoto(id, { align }))).catch(e => alert('位置調整を保存できませんでした: ' + e.message));
+      return Promise.all(list.map(([id, patch]) => DB.patchPhoto(id, patch))).catch(e => alert('調整を保存できませんでした: ' + e.message));
     }
-    function changed(side) {
-      draw();
+    // 続けて動かす間の描き直しは、画面の更新ごとに1回にまとめる
+    let waiting = false;
+    function redraw() {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(() => { waiting = false; draw(); });
+    }
+    // key は 'align'(位置)か 'tone'(明るさ・色味)
+    function changed(side, key) {
       const photo = side === 'before' ? before : after;
-      photo.align = side === 'before' ? { ...bAdj } : { ...adj, beforeId: before.id };
-      unsaved.set(photo.id, photo.align);
+      if (key === 'tone') photo.tone = { ...toneOf(side) };
+      else photo.align = side === 'before' ? { ...bAdj } : { ...adj, beforeId: before.id };
+      redraw();
+      unsaved.set(photo.id, { ...unsaved.get(photo.id), [key]: photo[key] });
       clearTimeout(saveTimer);
       saveTimer = setTimeout(flush, 500);
     }
@@ -98,27 +153,32 @@ const Compare = (() => {
     const syncSliders = () => sliders.forEach(f => f());
     // side: 'before' か 'after'
     function adjustCard(side, title) {
-      const value = () => side === 'before' ? bAdj : adj;
-      const slider = (label, key, min, max, step, fmt) => {
+      const slider = (key, label, prop, min, max, step, fmt) => {
+        const value = () => key === 'tone' ? toneOf(side) : side === 'before' ? bAdj : adj;
         const val = h('span', {});
-        const input = h('input', { type: 'range', min, max, step, 'aria-label': `${title}の${label}`, oninput: e => { value()[key] = +e.target.value; val.textContent = fmt(value()[key]); changed(side); } });
-        sliders.push(() => { if (!value()) return; input.value = value()[key]; val.textContent = fmt(value()[key]); });
+        const input = h('input', { type: 'range', min, max, step, 'aria-label': `${title}の${label}`, oninput: e => { value()[prop] = +e.target.value; val.textContent = fmt(value()[prop]); changed(side, key); } });
+        sliders.push(() => { if (!value()) return; input.value = value()[prop]; val.textContent = fmt(value()[prop]); });
         return h('label', { class: 'slider' }, h('span', {}, label), input, val);
       };
       return h('div', { class: 'card' },
         h('h2', {}, `${title}の位置を微調整`),
         // 広い画面では、左に大きさ・回転、右に左右・上下を並べる
         h('div', { class: 'adjust-grid' },
-          slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
-          slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
-          slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
-          slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1))));
+          slider('align', '大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
+          slider('align', '回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
+          slider('align', '左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
+          slider('align', '上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1))),
+        h('h2', {}, `${title}の明るさ・色味`),
+        h('div', { class: 'adjust-grid tone-grid' },
+          slider('tone', '明るさ', 'light', 0.8, 2, 0.01, v => Math.round(v * 100) + '%'),
+          slider('tone', '色味', 'warm', -40, 40, 1, v => v === 0 ? '0' : v > 0 ? `暖 ${v}` : `寒 ${-v}`)));
     }
-    // 開いているタブの側だけを元に戻す
+
+    // 開いているタブの側だけを、位置も明るさ・色味も元に戻す
     let adjusting = 'after';
     const resetBtn = h('button', { onclick: () => {
-      if (adjusting === 'before') bAdj = { ...NONE }; else adj = { ...NONE };
-      syncSliders(); changed(adjusting);
+      if (adjusting === 'before') { bAdj = { ...NONE }; bTone = { ...PLAIN }; } else { adj = { ...NONE }; aTone = { ...PLAIN }; }
+      syncSliders(); changed(adjusting, 'align'); changed(adjusting, 'tone');
     } }, '調整をリセット');
     const mixInput = h('input', { type: 'range', min: 0, max: 1, step: 0.01, oninput: e => { mix = +e.target.value; draw(); } });
     mixInput.value = mix;
@@ -170,7 +230,7 @@ const Compare = (() => {
         panel(x, bmp, a, 0);
         return c;
       };
-      const photos = [single(bBmp, bAdj), single(aBmp, adj)];
+      const photos = [single(toned('before'), bAdj), single(toned('after'), adj)];
       const page = root.firstElementChild;
       page.hidden = true;
       if (madeFor !== before.id + after.id) { masks = []; crop = undefined; madeFor = before.id + after.id; }
@@ -179,11 +239,11 @@ const Compare = (() => {
       if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
       Route.set('sns', kase.id, angleId);
-      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, note: noteText(), filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
         onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); } });
     }
 
-    // 位置の微調整は、BEFORE と AFTER をタブで切り替える
+    // 微調整は、BEFORE と AFTER をタブで切り替える
     const adjustPanels = { before: adjustCard('before', 'BEFORE'), after: adjustCard('after', 'AFTER') };
     const adjustTabs = Object.keys(adjustPanels).map(side => h('button', { role: 'tab', 'data-side': side, onclick: () => showAdjust(side) }, `${side.toUpperCase()} を調整`));
     function showAdjust(side) {
@@ -213,7 +273,7 @@ const Compare = (() => {
       h('div', { class: 'row cmp-actions' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
-      h('p', { class: 'muted cmp-note' }, '調整するのは位置・大きさ・回転だけです。形や色は加工しません。')));
+      h('p', { class: 'muted cmp-note' }, '調整できるのは位置・大きさ・回転と、明るさ・色味だけです。肌や形は加工しません。明るさ・色味を変えると、画像に表示が入ります。')));
     await load();
     if (post) makePost();
   }

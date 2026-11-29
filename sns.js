@@ -150,7 +150,7 @@ const Sns = (() => {
   const GAP = 12;
   const noCrop = () => ({ w: 1, h: 1, linked: true, z: [1, 1], x: [0.5, 0.5], y: [0.5, 0.5] });
   // 2枚を切り抜いて左右に並べる。parts には、元の写真のどこを使ったかを残す
-  function compose(canvas, { photos, labels, W, H, crop }) {
+  function compose(canvas, { photos, labels, W, H, crop, note }) {
     const fw = Math.round(W * crop.w), fh = Math.round(H * crop.h);
     canvas.width = fw * 2 + GAP; canvas.height = fh;
     const c = canvas.getContext('2d');
@@ -166,6 +166,14 @@ const Sns = (() => {
       c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], dx + 20 + size * 0.4, 20 + size * 0.77);
       return { z, sx, sy, dx };
     });
+    // 明るさ・色味を調整した写真には、切り抜いても残る位置に表示を入れる
+    if (note) {
+      c.font = `bold ${Math.max(20, Math.round(fw * 0.028))}px sans-serif`; c.textAlign = 'center';
+      const width = c.measureText(note).width + 24, height = Math.max(32, Math.round(fw * 0.045));
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect((canvas.width - width) / 2, fh - height - 12, width, height);
+      c.fillStyle = '#fff'; c.fillText(note, canvas.width / 2, fh - 12 - height / 2);
+      c.textAlign = 'left';
+    }
     return { canvas, parts, W, H, fw, full: W * 2 + GAP };
   }
 

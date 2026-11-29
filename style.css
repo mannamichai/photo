@@ -74,6 +74,7 @@ header.case-head h1 { font-size: 20px; min-width: 3.5em; }
 /* 比較画面の BEFORE・AFTER のタブ */
 .adjust-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 0; }
 .adjust-tabs { flex: 1 1 260px; max-width: 420px; margin: 0; }
+@media (min-width: 700px) { .tone-grid { grid-template-rows: auto; grid-auto-flow: row; } }
 .adjust-tabs button.on { background: var(--accent); border-color: var(--accent); }
 .adjust-head > button { margin-left: auto; }
 .adjust-head ~ .card { margin-top: 12px; }
