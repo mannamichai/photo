@@ -1,6 +1,6 @@
 // アプリ本体を端末に保存してオフラインでも開けるようにする(写真は扱わない)
-const CACHE = 'shorei-app-v6';
-const FILES = ['./', 'index.html', 'style.css', 'hero.svg', 'bg.svg', 'config.js', 'db.js', 'drive.js', 'guides.js', 'camera.js', 'compare.js', 'sns.js', 'app.js','manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'shorei-app-v7';
+const FILES = ['./', 'index.html', 'style.css', 'header.svg', 'bg.svg', 'config.js', 'db.js', 'drive.js', 'guides.js', 'camera.js', 'compare.js', 'sns.js', 'app.js','manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

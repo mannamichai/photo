@@ -15,7 +15,7 @@ header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
 header h1 { font-weight: 500; font-size: 24px; line-height: 1.3; margin: 0; flex: 1; overflow-wrap: anywhere; }
 /* トップ: 画面の幅いっぱいの画像に題字を置き、新しい症例の欄を下側に重ねる */
 #screen { overflow-x: clip; }
-header.hero { position: relative; display: block; height: calc(250px + env(safe-area-inset-top)); margin: calc(-20px - env(safe-area-inset-top)) calc(50% - 50vw) 0; padding: calc(76px + env(safe-area-inset-top)) 20px 0; background: url(hero.svg) center / cover no-repeat; text-align: center; }
+header.hero { position: relative; display: block; height: calc(250px + env(safe-area-inset-top)); margin: calc(-20px - env(safe-area-inset-top)) calc(50% - 50vw) 0; padding: calc(76px + env(safe-area-inset-top)) 20px 0; background: url(header.svg) center / cover no-repeat; text-align: center; }
 /* 細く、字の間を空けた題字 */
 header.hero h1 { font-size: clamp(32px, 9vw, 44px); line-height: 1.2; font-weight: 300; letter-spacing: .16em; }
 header.hero p { margin: 12px 0 0; font-size: 13px; font-weight: 500; letter-spacing: .5em; text-indent: .5em; }
