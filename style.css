@@ -27,6 +27,7 @@ button.primary { color: #fff; background: var(--accent); border-color: var(--acc
 button.primary:active:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.danger { color: #b42318; border-color: #b42318; }
 button.on { color: #fff; background: #000; border-color: #000; }
+.sns-side .row > button.on { background: var(--accent); border-color: var(--accent); }
 button:disabled { opacity: .3; cursor: default; }
 button:focus-visible, summary:focus-visible { outline: 2px solid #000; outline-offset: 2px; }
 input, select, textarea { font: inherit; font-size: 16px; color: inherit; background: #fff; border: 1px solid #000; border-radius: 5px; padding: 10px 12px; width: 100%; min-height: 48px; }
@@ -174,6 +175,16 @@ button.shutter { width: 72px; height: 72px; border-radius: 50%; background: #000
   .sns-bars { flex: 1 1 0; min-width: 0; max-width: 280px; }
   .sns-style { flex: none; }
 }
+/* 写真の枠: 大きめのチェックボックスと、太さ・色を横並び */
+label.check { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
+label.check input { flex: none; width: 36px; height: 36px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); cursor: pointer; }
+.sns-frame { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; }
+.sns-frame .slider { flex: 1 1 200px; max-width: 320px; flex-wrap: wrap; gap: 0; margin: 0; font-size: 13px; }
+.sns-frame .slider span:first-child { width: 100%; }
+.sns-frame label.field { display: flex; align-items: center; gap: 12px; margin: 0; }
+.sns-frame label.field > * { margin-top: 0; }
+.sns-frame input[type="color"] { width: 84px; min-height: 56px; }
+
 /* 四角・画像の設定の下の行: 色、重ねる場所、削除 */
 .sns-itemrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 8px; }
 .sns-itemrow label.field { display: flex; align-items: center; gap: 8px; margin: 0; white-space: nowrap; }

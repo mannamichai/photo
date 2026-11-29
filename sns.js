@@ -462,19 +462,19 @@ const Sns = (() => {
         input.value = value;
         return h('label', { class: 'slider' }, h('span', {}, label), input);
       };
-      // 一緒に調整するときは、2枚に同じ値を入れる
-      const one = i => ['z', 'x', 'y'].map((key, n) => range(['拡大', '左右の位置', '上下の位置'][n], crop[key][i], key === 'z' ? 1 : 0, key === 'z' ? 3 : 1,
+      // まとめて: 2枚を同じ値で調整する(切り替えるとビフォアの値にそろう)。個別: 1枚ずつ調整する
+      const mode = (linked, label) => h('button', { class: crop.linked === linked ? 'on' : '', 'aria-pressed': String(crop.linked === linked), onclick: () => {
+        crop.linked = linked;
+        if (linked) for (const key of ['z', 'x', 'y']) crop[key] = [crop[key][0], crop[key][0]];
+        renderCrop(); draw();
+      } }, label);      const one = i => ['z', 'x', 'y'].map((key, n) => range(['拡大', '左右の位置', '上下の位置'][n], crop[key][i], key === 'z' ? 1 : 0, key === 'z' ? 3 : 1,
         v => { if (crop.linked) crop[key] = [v, v]; else crop[key][i] = v; }));
       cropList.replaceChildren(
         range('見せる横幅', crop.w, 0.3, 1, v => { crop.w = v; }),
         range('見せる高さ', crop.h, 0.3, 1, v => { crop.h = v; }),
         h('div', { class: 'row' },
-          h('button', { class: crop.linked ? 'on' : '', 'aria-pressed': String(crop.linked), onclick: () => {
-            crop.linked = !crop.linked;
-            if (crop.linked) for (const key of ['z', 'x', 'y']) crop[key] = [crop[key][0], crop[key][0]];
-            renderCrop(); draw();
-          } }, 'ビフォアとアフターを一緒に調整'),
-          h('button', { onclick: () => { Object.assign(crop, noCrop()); renderCrop(); draw(); } }, '切り抜きを戻す')),
+          mode(true, 'まとめて調整'), mode(false, '個別に調整'),
+          h('button', { onclick: () => { Object.assign(crop, noCrop(), { linked: crop.linked }); renderCrop(); draw(); } }, '元に戻す')),
         ...(crop.linked ? one(0) : [h('h3', {}, 'ビフォア'), ...one(0), h('h3', {}, 'アフター'), ...one(1)]));
     }
 
@@ -579,11 +579,11 @@ const Sns = (() => {
 
     // 枠の太さや色を触ったら、枠を付けた状態にする
     const frameWidth = slider('枠の太さ', s, 'frameWidth', 2, 60, 1), frameColor = color('枠の色', s, 'frameColor');
+    const frameCheck = h('input', { type: 'checkbox', onchange: e => { s.frame = e.target.checked; changed(); } });
+    frameCheck.checked = !!s.frame;
     for (const el of [frameWidth, frameColor]) el.querySelector('input').addEventListener('input', () => {
       if (s.frame) return;
-      s.frame = true;
-      const b = [...page.querySelectorAll('button')].find(b => b.textContent === '写真の枠を付ける');
-      b.className = 'on'; b.setAttribute('aria-pressed', 'true');
+      s.frame = true; frameCheck.checked = true;
       changed();
     });
 
@@ -608,8 +608,8 @@ const Sns = (() => {
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
           slider('上下', s, 'y', 0.2, 0.8, 0.005),
-          h('div', { class: 'row' }, toggle('写真の枠を付ける', s, 'frame')),
-          frameWidth, frameColor))],
+          h('label', { class: 'check' }, frameCheck, h('span', {}, '写真の枠を付ける')),
+          h('div', { class: 'sns-frame' }, frameWidth, frameColor)))],
       mask: ['隠す', card('隠す',
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
         maskList,
