@@ -64,12 +64,12 @@ const App = (() => {
     'パーツ': '<path d="M5 32q27-30 54 0q-27 30-54 0z"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3"/>',
     '体': '<path d="M23 6v13c-5 2-8 7-6 13c3 8 4 14-1 26q16 5 32 0c-5-12-4-18-1-26c2-6-1-11-6-13V6"/><path d="M23 19q9 11 18 0"/><path d="M32 31v1M32 40v1M32 49v1"/>'
   };
-  // トップの題字。CASE は山なり、PHOTO は谷なりの線に沿わせて、ずらして置く
-  const TITLE = '<svg viewBox="0 0 320 176" role="img" aria-label="Case Photo 症例写真">'
+  // トップの題字。CASE は山なり、PHOTO は谷なりの線に沿わせてずらし、間に日本語名を置く
+  const TITLE = '<svg viewBox="0 16 320 124" role="img" aria-label="Case Photo 症例写真">'
     + '<path id="arc-case" d="M30 92Q96 2 176 66" fill="none"/><path id="arc-photo" d="M104 108Q200 178 296 70" fill="none"/>'
     + '<text class="word"><textPath href="#arc-case" startOffset="50%">CASE</textPath></text>'
     + '<text class="word"><textPath href="#arc-photo" startOffset="50%">PHOTO</textPath></text>'
-    + '<text class="sub" x="88" y="164">症例写真</text></svg>';
+    + '<text class="sub" x="150" y="83">症例写真</text></svg>';
   let urls = [];
   const objectUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const reset = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; window.scrollTo(0, 0); };
