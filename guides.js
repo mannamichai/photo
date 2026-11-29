@@ -100,7 +100,22 @@ const Guides = (() => {
     { id: 'body-side', group: '体', name: '体・左側面', size: P34, parts: bodySide },
     { id: 'body-side-r', group: '体', name: '体・右側面', size: P34, parts: bodySide, flip: true }
   ];
+  // 自由に使える「その他」の枠。名前は症例ごとに付けられる
+  const free = (cx, cy, rx, ry, W, H) => [
+    part('frame', '丸い枠', cx, cy, E(cx, cy, rx, ry)),
+    part('vertical', '縦の中心線', cx, cy, L(cx, 20, cx, H - 20, true)),
+    part('horizontal', '横の中心線', cx, cy, L(20, cy, W - 20, cy, true))
+  ];
+  for (const [key, group, size, rx, ry] of [['face', '顔', P34, 92, 128], ['zoom', '拡大', L43, 140, 95], ['body', '体', P34, 100, 160]]) {
+    const [W, H] = size;
+    for (let n = 1; n <= 3; n++) {
+      list.push({ id: `${key}-other${n}`, group, name: `${group}・その他${n}`, size, parts: free(W / 2, H / 2, rx, ry, W, H), custom: true });
+    }
+  }
+
   const byId = id => list.find(g => g.id === id) || list[0];
+  // 画面に出す名前。「その他」は症例に付けた名前を優先する
+  const label = (id, kase) => (byId(id).custom && kase && kase.labels && kase.labels[id]) || byId(id).name;
 
   // 調整値。s=大きさ、w=横幅の比率、x・y=画面に対する位置のずれ
   const NEUTRAL = Object.freeze({ s: 1, w: 1, x: 0, y: 0 });
@@ -139,5 +154,5 @@ const Guides = (() => {
       `<g fill="none" transform="${move(a, W / 2, H / 2)}">${layer(true)}${layer(false)}</g></svg>`;
   }
 
-  return { list, byId, overlay, NEUTRAL, LIMITS, clean };
+  return { list, byId, label, overlay, NEUTRAL, LIMITS, clean };
 })();

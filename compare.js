@@ -144,11 +144,11 @@ const Compare = (() => {
       c.width = W * 2 + 12; c.height = H;
       sideBySide(c.getContext('2d'));
       const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
-      await deliver(blob, `${safeName(kase.code)}_${guide.name}_比較.jpg`);
+      await deliver(blob, `${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_比較.jpg`);
     }
 
     root.replaceChildren(h('div', { class: 'page' },
-      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('h1', {}, `比較 / ${guide.name}`)),
+      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),

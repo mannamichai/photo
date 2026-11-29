@@ -372,7 +372,7 @@ const Camera = (() => {
     root.replaceChildren(h('div', { class: 'cam' },
       h('div', { class: 'cam-top' },
         h('button', { onclick: close }, '‹ 戻る'),
-        h('div', { class: 'title' }, `${stageName} / ${guide.name}`, guide.hint ? h('div', { class: 'muted' }, guide.hint) : null),
+        h('div', { class: 'title' }, `${stageName} / ${Guides.label(angleId, kase)}`, guide.hint ? h('div', { class: 'muted' }, guide.hint) : null),
         h('button', { onclick: () => fileInput.click() }, '写真を取り込む'), fileInput),
       wrap, meters,
       h('div', { class: 'cam-panel' },

@@ -117,11 +117,11 @@ const App = (() => {
       const dlg = h('dialog', {});
       const done = () => { dlg.close(); dlg.remove(); };
       dlg.append(
-        h('p', {}, `${Stages.name(p.stage)} / ${Guides.byId(p.angleId).name} / ${formatDate(p.takenAt)}`),
+        h('p', {}, `${Stages.name(p.stage)} / ${Guides.label(p.angleId, kase)} / ${formatDate(p.takenAt)}`),
         h('img', { src: objectUrl(p.blob), alt: '症例写真' }),
         h('div', { class: 'row' },
           h('button', { class: 'primary grow', onclick: () => { done(); shoot(p.angleId, p.stage); } }, 'もう一度撮る'),
-          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${Stages.name(p.stage)}_${Guides.byId(p.angleId).name}.jpg`) }, '書き出す'),
+          h('button', { onclick: () => deliver(p.blob, `${safeName(kase.code)}_${Stages.name(p.stage)}_${safeName(Guides.label(p.angleId, kase))}.jpg`) }, '書き出す'),
           h('button', { class: 'danger', onclick: async () => {
             if (!confirm('この写真を削除します。元に戻せません。')) return;
             await DB.deletePhoto(p.id); done(); detail(caseId);
@@ -145,8 +145,19 @@ const App = (() => {
       const add = h('select', { onchange: e => e.target.value && shoot(g.id, e.target.value) },
         h('option', { value: '' }, 'アフターを撮る…'),
         ...Stages.list.slice(1).map(([id, name]) => h('option', { value: id }, name)));
+      const title = h('h2', {}, Guides.label(g.id, kase));
+      let rename = null;
+      if (g.custom) {
+        const input = h('input', { maxlength: 30, placeholder: '例: あご下、後ろ姿', onchange: () => {
+          kase.labels = { ...kase.labels, [g.id]: input.value.trim() };
+          title.textContent = Guides.label(g.id, kase);
+          DB.putCase(kase).catch(e => alert('名前を保存できませんでした: ' + e.message));
+        } });
+        input.value = (kase.labels && kase.labels[g.id]) || '';
+        rename = h('label', { class: 'field' }, '名前（自由に入力）', input);
+      }
       return { g, count: mine.length, el: h('div', { class: 'card' },
-        h('h2', {}, g.name),
+        title, rename,
         h('div', { class: 'thumbs' }, ...thumbs),
         h('div', { class: 'row' },
           h('div', { class: 'grow' }, add),
