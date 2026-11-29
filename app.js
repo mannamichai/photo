@@ -39,7 +39,13 @@ async function deliver(blob, filename) {
 
 const App = (() => {
   const root = document.getElementById('screen');
-  const chosenPart = {}; // 症例ごとに、プルダウンで選んだパーツを覚えておく
+  const chosenGroup = {}, chosenPart = {}; // 症例ごとに、選んだ部位とパーツを覚えておく
+  // 部位を選ぶボタンの絵(顔・目・体の線画)
+  const ICONS = {
+    '顔': '<ellipse cx="32" cy="29" rx="18" ry="22"/><path d="M26 39q6 5 12 0"/><path d="M9 40q8 20 23 20t23-20" stroke-dasharray="1 7"/>',
+    'パーツ': '<path d="M5 32q27-30 54 0q-27 30-54 0z"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3"/>',
+    '体': '<path d="M23 6v13c-5 2-8 7-6 13c3 8 4 14-1 26q16 5 32 0c-5-12-4-18-1-26c2-6-1-11-6-13V6"/><path d="M23 19q9 11 18 0"/><path d="M32 31v1M32 40v1M32 49v1"/>'
+  };
   let urls = [];
   const objectUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const reset = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; window.scrollTo(0, 0); };
@@ -136,32 +142,37 @@ const App = (() => {
           h('button', { class: 'primary', disabled: !(hasBefore && hasAfter), onclick: () => { reset(); Compare.open(root, { kase, angleId: g.id, onClose: () => detail(caseId) }); } }, '比較する'))) };
     });
 
-    // 撮影した角度は常に表示し、残りは部位ごとに折りたたむ
-    const taken = angleCards.filter(a => a.count);
-    const groups = ['顔', 'パーツ', '体'].map(name => {
-      const rest = angleCards.filter(a => !a.count && a.g.group === name);
-      if (!rest.length) return null;
-      const summary = h('summary', {}, `${name}の角度を追加（${rest.length}）`);
-      if (name !== 'パーツ') return h('details', { class: 'card', open: !taken.length && name === '顔' }, summary, h('p', {}), ...rest.map(a => a.el));
-      // パーツは数が多いので、プルダウンで選んだ部位の角度だけを出す
-      const shown = h('div', {});
-      const show = family => {
-        const hit = rest.filter(a => a.g.family === family);
-        shown.replaceChildren(...hit.map(a => a.el),
-          ...(family && !hit.length ? [h('p', { class: 'muted' }, 'この部位の角度はすべて撮影済みで、上に表示しています。')] : []));
-      };
-      const pick = h('select', { onchange: e => { chosenPart[caseId] = e.target.value; show(e.target.value); } },
-        h('option', { value: '' }, '選んでください'),
-        ...[...new Set(Guides.list.filter(g => g.group === name).map(g => g.family))].map(f => h('option', { value: f }, f)));
-      pick.value = chosenPart[caseId] || '';
-      show(pick.value);
-      return h('details', { class: 'card', open: !!pick.value }, summary, h('p', {}), h('label', { class: 'field' }, 'パーツを選ぶ', pick), shown);
+    // 上のアイコンで 顔・パーツ・体 を選び、その角度だけを表示する。はじめは最後に撮った写真の部位
+    const latest = photos.length ? Guides.byId(photos[0].angleId) : null;
+    const shown = h('div', {});
+    // パーツは数が多いので、プルダウンで目・鼻などに絞る
+    const families = [...new Set(Guides.list.filter(g => g.group === 'パーツ').map(g => g.family))];
+    const pick = h('select', { onchange: e => { chosenPart[caseId] = e.target.value; showGroup(); } },
+      ...families.map(f => h('option', { value: f }, f)));
+    pick.value = chosenPart[caseId] || (latest && latest.group === 'パーツ' ? latest.family : families[0]);
+    const picker = h('label', { class: 'field' }, 'パーツを選ぶ', pick);
+    const tabs = Object.keys(ICONS).map(name => {
+      const count = photos.filter(p => Guides.byId(p.angleId).group === name).length;
+      const icon = h('span', { class: 'icon', 'aria-hidden': 'true' });
+      icon.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+      return h('button', { role: 'tab', 'data-group': name, onclick: () => { chosenGroup[caseId] = name; showGroup(); } },
+        icon, h('span', {}, name), count ? h('small', { 'aria-label': `写真${count}枚` }, String(count)) : null);
     });
+    function showGroup() {
+      const current = chosenGroup[caseId] || (latest ? latest.group : '顔');
+      tabs.forEach(b => {
+        const on = b.dataset.group === current;
+        b.className = on ? 'on' : ''; b.setAttribute('aria-selected', String(on));
+      });
+      const list = angleCards.filter(a => a.g.group === current && (current !== 'パーツ' || a.g.family === pick.value));
+      shown.replaceChildren(...[current === 'パーツ' ? picker : null, ...list.map(a => a.el)].filter(Boolean));
+    }
+    showGroup();
 
     root.replaceChildren(h('div', { class: 'page' },
-      h('header', {}, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code)),
-      Drive.panel(caseId),
-      ...taken.map(a => a.el), ...groups.filter(Boolean),
+      h('header', { class: 'case-head' }, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code),
+        h('div', { class: 'groups', role: 'tablist' }, ...tabs)),
+      Drive.panel(caseId), shown,
       h('button', { class: 'danger', onclick: async () => {
         if (!confirm(`症例「${kase.code}」と写真${photos.length}枚を削除します。元に戻せません。`)) return;
         await DB.deleteCase(caseId); home();

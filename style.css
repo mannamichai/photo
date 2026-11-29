@@ -41,6 +41,16 @@ details.card[open] { padding-bottom: 0; }
 .thumb img { width: 100%; height: 120px; object-fit: contain; background: #f2f2f2; border-radius: 3px; display: block; margin-bottom: 4px; }
 .thumb.empty .ph { height: 120px; display: flex; align-items: center; justify-content: center; border: 1px dashed #000; border-radius: 3px; margin-bottom: 4px; font-size: 28px; font-weight: 400; }
 
+/* 患者IDの行の右端に置く、顔・パーツ・体を選ぶアイコン。長いIDで入りきらないときは次の行の右端へ */
+header.case-head { flex-wrap: wrap; gap: 8px; }
+header.case-head > button { padding: 8px 10px; }
+header.case-head h1 { font-size: 20px; min-width: 3.5em; }
+.groups { display: flex; gap: 4px; margin-left: auto; }
+.groups button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; min-height: 56px; padding: 4px 2px; border-color: transparent; border-radius: 8px; font-size: 11px; }
+.groups button.on { border-color: #000; }
+.groups .icon svg { display: block; width: 30px; height: 30px; }
+.groups small { position: absolute; top: -6px; right: -4px; min-width: 20px; padding: 0 4px; border-radius: 10px; background: #c8430f; color: #fff; font-size: 10px; line-height: 18px; }
+
 /* 保存先を選ぶタブ */
 .tabs { display: flex; gap: 0; margin-bottom: 14px; }
 .tabs button { flex: 1; border-radius: 0; }
