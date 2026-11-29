@@ -379,7 +379,8 @@ const Camera = (() => {
     stageBox.addEventListener('pointerup', release);
     stageBox.addEventListener('pointercancel', release);
 
-    function close() {
+    // goHome が true なら、撮影を終えてトップへ。そうでなければ前の画面へ戻る
+    function close(goHome) {
       alive = false;
       clearInterval(timer);
       stop();
@@ -388,7 +389,7 @@ const Camera = (() => {
       document.removeEventListener('visibilitychange', onVisible);
       observer.disconnect();
       if (refBmp) refBmp.close();
-      onClose();
+      if (goHome === true) App.home(); else onClose();
     }
     const onVisible = () => { if (document.hidden) stop(); else start(); };
 
@@ -398,7 +399,8 @@ const Camera = (() => {
     const stageName = Stages.name(stage);
     root.replaceChildren(h('div', { class: 'cam' },
       h('div', { class: 'cam-top' },
-        h('button', { onclick: close }, '‹ 戻る'),
+        h('button', { onclick: () => close() }, '‹ 戻る'),
+        h('button', { onclick: () => close(true) }, 'TOP'),
         h('div', { class: 'title' }, `${stageName} / ${Guides.label(angleId, kase)}`, guide.hint ? h('div', { class: 'muted' }, guide.hint) : null),
         h('button', { onclick: () => fileInput.click() }, '写真を取り込む'), fileInput),
       wrap, meters,

@@ -29,6 +29,27 @@ const Stages = (() => {
   return { list, name, numbered, fromText, afterLabel: id => name(id) };
 })();
 
+// 画像に入る BEFORE・AFTER の文字の大きさ(倍率)。比較画面と投稿画像で共通で、端末に覚える
+const LabelSize = (() => {
+  const KEY = 'label-size';
+  let value = 1.5;
+  try { value = +localStorage.getItem(KEY) || value; } catch { /* 覚えていなければ初めの大きさ */ }
+  return {
+    get: () => value,
+    set(v) { value = v; try { localStorage.setItem(KEY, v); } catch { /* 覚えられなくても反映はする */ } },
+    // つまみ。changed は動かすたびに呼ぶ。sync() で今の値に合わせ直せる
+    slider(changed) {
+      const val = h('span', {});
+      const input = h('input', { type: 'range', min: 0.8, max: 3, step: 0.05, 'aria-label': 'BEFORE・AFTERの文字の大きさ', oninput: e => { LabelSize.set(+e.target.value); sync(); changed(); } });
+      const sync = () => { input.value = value; val.textContent = Math.round(value * 100) + '%'; };
+      sync();
+      const el = h('label', { class: 'slider' }, h('span', {}, '大きさ'), input, val);
+      el.sync = sync;
+      return el;
+    }
+  };
+})();
+
 // 共有メニュー(iPhone/Android)が使えれば使い、なければダウンロードする
 async function deliver(blob, filename) {
   const file = new File([blob], filename, { type: blob.type });
@@ -205,7 +226,7 @@ const App = (() => {
     showGroup();
 
     root.replaceChildren(h('div', { class: 'page' },
-      h('header', { class: 'case-head' }, h('button', { onclick: home }, '‹ 一覧'), h('h1', {}, kase.code),
+      h('header', { class: 'case-head' }, h('button', { onclick: home }, 'TOP'), h('h1', {}, kase.code),
         h('div', { class: 'groups', role: 'tablist' }, ...tabs)),
       Drive.panel(caseId), shown,
       h('datalist', { id: 'stage-names' }, ...[...new Set(photos.map(p => p.stage).filter(s => s !== 'before'))].map(s => h('option', { value: Stages.name(s) }))),

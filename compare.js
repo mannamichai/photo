@@ -57,11 +57,15 @@ const Compare = (() => {
       paint(c, bmp, a, dx);
       c.restore();
     }
-    function label(c, text, x) {
-      c.font = 'bold 44px sans-serif';
-      const w = c.measureText(text).width + 36;
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(x, 20, w, 66);
-      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(text, x + 18, 54);
+    // 写真の左上(right が true なら右上)に見出しを入れる。長い言葉は写真の幅に収まる大きさにする
+    function label(c, text, x, right) {
+      let size = 44 * LabelSize.get();
+      c.font = `bold ${size}px sans-serif`;
+      const fit = (W - 40) / (c.measureText(text).width + size * 0.8);
+      if (fit < 1) { size *= fit; c.font = `bold ${size}px sans-serif`; }
+      const w = c.measureText(text).width + size * 0.8, left = right ? x - w : x;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(left, 20, w, size * 1.5);
+      c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(text, left + size * 0.4, 20 + size * 0.77);
     }
     function sideBySide(c) {
       c.fillStyle = '#000'; c.fillRect(0, 0, W * 2 + 12, H);
@@ -87,8 +91,7 @@ const Compare = (() => {
       if (mode === 'wipe') {
         ctx.fillStyle = '#fff'; ctx.fillRect(W * mix - 3, 0, 6, H);
         label(ctx, 'BEFORE', 20);
-        ctx.font = 'bold 44px sans-serif';
-        label(ctx, 'AFTER', W - ctx.measureText('AFTER').width - 56);
+        label(ctx, 'AFTER', W - 20, true);
       }
     }
 
@@ -157,6 +160,9 @@ const Compare = (() => {
           slider('tone', '色味', 'warm', -40, 40, 1, v => v === 0 ? '0' : v > 0 ? `暖 ${v}` : `寒 ${-v}`)));
     }
 
+    const labelSize = LabelSize.slider(() => redraw());
+    sliders.push(labelSize.sync);
+
     // 開いているタブの側だけを、位置も明るさ・色味も元に戻す
     let adjusting = 'after';
     const resetBtn = h('button', { onclick: () => {
@@ -198,6 +204,9 @@ const Compare = (() => {
       await deliver(blob, `${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_比較.jpg`);
     }
 
+    // 調整を保存してからトップへ
+    const goHome = async () => { await flush(); App.home(); };
+
     // 今の比較(左右並べ)を使って、SNS投稿画像を作る画面を開く。戻ると選んだ写真のまま
     // 切り抜きと隠す部分は、同じ写真の組み合わせの間は残す
     let masks = [], crop, madeFor = '', masksPlaced = '';
@@ -228,8 +237,8 @@ const Compare = (() => {
       if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
       Route.set('sns', kase.id, angleId);
-      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, tone, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
-        onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); } });
+      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, tone, onHome: goHome, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+        onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); syncSliders(); draw(); } });
     }
 
     // 微調整は、BEFORE と AFTER をタブで切り替える
@@ -250,7 +259,7 @@ const Compare = (() => {
     frame.style.setProperty('--ratio', (W * 2 + 12) / H);
 
     root.replaceChildren(h('div', { class: 'page cmp-page' },
-      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
+      h('header', {}, h('button', { onclick: async () => { await flush(); onClose(); } }, '‹ 戻る'), h('button', { onclick: goHome }, 'TOP'), h('h1', {}, `比較 / ${Guides.label(angleId, kase)}`)),
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),
@@ -259,6 +268,7 @@ const Compare = (() => {
       h('div', { class: 'cmp-stage' }, frame, mixRow),
       h('div', { class: 'adjust-head' }, h('div', { class: 'tabs adjust-tabs', role: 'tablist' }, ...adjustTabs), resetBtn),
       ...Object.values(adjustPanels),
+      h('div', { class: 'card' }, h('h2', {}, 'BEFORE・AFTERの文字'), labelSize),
       h('div', { class: 'row cmp-actions' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),

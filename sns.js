@@ -12,7 +12,7 @@ const Sns = (() => {
     title: { name: 'タイトル', placeholder: 'タイトルを入力（改行できます）', make: () => ({ ...newText(0.1), role: 'title' }) },
     bottom: { name: '下の文字', placeholder: '説明などを入力（改行できます）', make: () => ({ ...newText(0.9), size: 40, role: 'bottom' }) }
   };
-  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, tall: {}, frame: false, frameColor: '#ffffff', frameWidth: 14, items: [], texts: Object.values(FIXED).map(f => f.make()) });
+  const defaults = () => ({ size: 'square', color: '#e9e7e3', grad: { from: '#f6e3dc', to: '#cdd8ea', dir: 'v' }, design: '', bg: '', scale: 0.94, y: 0.5, tall: {}, frame: false, frameColor: '#ffffff', frameWidth: 14, items: [], texts: Object.values(FIXED).map(f => f.make()) });
   // 背景デザインに合わせた色と書体
   const inked = (t, design) => DESIGNS[design] ? { ...t, color: DESIGNS[design].ink, font: DESIGNS[design].font } : t;
 
@@ -73,11 +73,19 @@ const Sns = (() => {
     } }
   };
 
+  // 2色のグラデーション背景。dir は色が変わる向き: v 上から下、h 左から右、d 左上から右下
+  function paintGradient(c, W, H, { from, to, dir }) {
+    const g = c.createLinearGradient(0, 0, dir === 'v' ? 0 : W, dir === 'h' ? 0 : H);
+    g.addColorStop(0, from); g.addColorStop(1, to);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+
   // 保存した値の欠けや古い形式を補う
   function complete(saved) {
     const s = { ...defaults(), ...saved };
     if (!SIZES[s.size]) s.size = 'square';
     s.tall = { ...s.tall };
+    s.grad = { ...defaults().grad, ...s.grad };
     s.texts = (Array.isArray(s.texts) ? s.texts : []).map(t => ({ ...newText(0.5), ...t }));
     for (const [role, f] of Object.entries(FIXED)) {
       if (s.texts.some(t => t.role === role)) continue;
@@ -154,7 +162,7 @@ const Sns = (() => {
   const GAP = 12;
   const noCrop = () => ({ w: 1, h: 1, linked: true, z: [1, 1], x: [0.5, 0.5], y: [0.5, 0.5] });
   // 2枚を切り抜いて左右に並べる。parts には、元の写真のどこを使ったかを残す
-  function compose(canvas, { photos, labels, W, H, crop }) {
+  function compose(canvas, { photos, labels, W, H, crop, labelScale = 1 }) {
     const fw = Math.round(W * crop.w), fh = Math.round(H * crop.h);
     canvas.width = fw * 2 + GAP; canvas.height = fh;
     const c = canvas.getContext('2d');
@@ -163,8 +171,11 @@ const Sns = (() => {
       const z = crop.z[i], sw = fw / z, sh = fh / z, sx = (W - sw) * crop.x[i], sy = (H - sh) * crop.y[i];
       const k = photo.width / W, dx = i * (fw + GAP);
       c.drawImage(photo, sx * k, sy * k, sw * k, sh * k, dx, 0, fw, fh);
-      const size = Math.max(24, Math.round(fw * 0.037));
+      let size = Math.max(24, Math.round(fw * 0.037)) * labelScale;
       c.font = `bold ${size}px sans-serif`;
+      // 左右を細く切っても、見出しが写真の幅に収まるようにする
+      const fit = (fw - 40) / (c.measureText(labels[i]).width + size * 0.8);
+      if (fit < 1) { size *= fit; c.font = `bold ${size}px sans-serif`; }
       const width = c.measureText(labels[i]).width + size * 0.8;
       c.fillStyle = 'rgba(0,0,0,.65)'; c.fillRect(dx + 20, 20, width, size * 1.5);
       c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(labels[i], dx + 20 + size * 0.4, 20 + size * 0.77);
@@ -216,6 +227,7 @@ const Sns = (() => {
     const c = canvas.getContext('2d');
     c.fillStyle = s.color; c.fillRect(0, 0, W, H);
     if (DESIGNS[s.design]) { c.save(); DESIGNS[s.design].draw(c, W, H); c.restore(); }
+    else if (s.design === 'grad') paintGradient(c, W, H, s.grad);
     if (bg) cover(c, bg, W, H);
     let w = W * s.scale, h = w * photo.height / photo.width;
     if (h > H) { w *= H / h; h = H; }
@@ -233,7 +245,7 @@ const Sns = (() => {
   // args: photos(ビフォア・アフターの canvas)、labels、1枚の大きさ W・H、tone(明るさ・色味の読み書き)、
   // crop(切り抜き)と masks(隠す部分)はこの写真だけに使い、次には残さない
   function open(root, args) {
-    const { filename, onClose, tone, masks = [], crop = noCrop() } = args;
+    const { filename, onClose, onHome, tone, masks = [], crop = noCrop() } = args;
     const source = { ...args, crop };
     const composed = document.createElement('canvas');
     let view = null;
@@ -255,7 +267,7 @@ const Sns = (() => {
     }
     function draw() {
       // 写真の高さを上げた分は、左右を切って縦長にする(2枚とも同じ。引き伸ばさない)
-      view = compose(composed, { ...source, crop: { ...crop, w: crop.w / (s.tall[s.size] || 1) } });
+      view = compose(composed, { ...source, labelScale: LabelSize.get(), crop: { ...crop, w: crop.w / (s.tall[s.size] || 1) } });
       render(canvas, s, view, bg, masks, picture);
       // 開いているタブのものがあるときは、仕上がりの上を指でなぞって動かせるようにする
       canvas.classList.toggle('masking', tab === 'mask' ? masks.length > 0 : tab === 'items' ? s.items.length > 0 : tab === 'text' && canvas.textBoxes.length > 0);
@@ -346,10 +358,34 @@ const Sns = (() => {
       solidSample, h('span', {}, '背景を一色にする'));
     paintSolid();
     const solidTile = h('div', { class: 'sns-solid' }, solidButton, solidInput);
+    // 2色のグラデーション。選んでいる間だけ、色と向きの設定を下に出す
+    const gradSample = h('canvas', { width: 216, height: 216, 'aria-hidden': 'true' });
+    const paintGradSample = () => paintGradient(gradSample.getContext('2d'), 216, 216, s.grad);
+    function useGradient() {
+      s.design = 'grad'; s.bg = ''; removeBg.disabled = true;
+      paintGradSample(); markDesign(); loadBg(); changed();
+    }
+    const gradButton = h('button', { class: 'sns-design', 'data-design': 'grad', onclick: useGradient }, gradSample, h('span', {}, '2色のグラデーション'));
+    const gradColor = (label, key) => {
+      const input = h('input', { type: 'color', oninput: e => { s.grad[key] = e.target.value; useGradient(); } });
+      input.value = s.grad[key];
+      return h('label', { class: 'field' }, label, input);
+    };
+    const dirButtons = [['v', '上から下'], ['h', '左から右'], ['d', '斜め']].map(([dir, name]) =>
+      h('button', { 'data-dir': dir, onclick: () => { s.grad.dir = dir; useGradient(); } }, name));
+    const gradPanel = h('div', { class: 'sns-grad' },
+      h('div', { class: 'sns-style' }, gradColor('色 1', 'from'), gradColor('色 2', 'to')),
+      h('div', { class: 'sns-place' }, h('span', {}, '向き'), h('div', { class: 'tabs' }, ...dirButtons)));
+    paintGradSample();
     function markDesign() {
-      [...designButtons, solidButton].forEach(b => {
+      [...designButtons, solidButton, gradButton].forEach(b => {
         const on = b === solidButton ? !s.design && !s.bg : b.dataset.design === s.design;
         b.classList.toggle('chosen', on); b.setAttribute('aria-pressed', String(on));
+      });
+      gradPanel.hidden = s.design !== 'grad';
+      dirButtons.forEach(b => {
+        const on = b.dataset.dir === s.grad.dir;
+        b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', String(on));
       });
     }
 
@@ -362,6 +398,13 @@ const Sns = (() => {
       } }, name));
       return h('div', { class: 'sns-place' }, h('span', {}, '位置'), h('div', { class: 'tabs' }, ...buttons));
     }
+    // 文字の高さのつまみ。右へ動かすほど上に置く
+    function heightSlider(t) {
+      const input = h('input', { type: 'range', min: 0.06, max: 0.94, step: 0.005, oninput: e => { t.y = 1 - e.target.value; changed(); } });
+      input.value = 1 - t.y;
+      return h('label', { class: 'slider' }, h('span', {}, '高さ'), input);
+    }
+
     const textList = h('div', {});
     function renderTexts() {
       textList.replaceChildren(...s.texts.map((t, i) => {
@@ -376,10 +419,10 @@ const Sns = (() => {
         return h('div', { class: 'sns-text' },
           h('label', { class: 'field' }, fixed ? fixed.name : `追加の文字 ${i - 1}`, area),
           slider('大きさ', t, 'size', 20, 140, 1),
+          heightSlider(t),
           placeButtons(t),
-          h('div', { class: 'sns-style' }, ink, h('label', { class: 'field' }, '書体', font)),
-          h('div', { class: 'row' }, toggle('文字の下に帯', t, 'band'),
-            fixed ? null : h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
+          h('div', { class: 'sns-style' }, ink, h('label', { class: 'field' }, '書体', font), toggle('文字の下に帯', t, 'band')),
+          fixed ? null : h('div', { class: 'row' }, h('button', { class: 'danger', onclick: () => { s.texts.splice(i, 1); renderTexts(); changed(); } }, 'この文字を削除')));
       }));
     }
 
@@ -568,7 +611,8 @@ const Sns = (() => {
       back: ['背景', h('div', {},
         card('画像の形', h('div', { class: 'row' }, ...sizeButtons)),
         card('背景',
-          h('div', { class: 'sns-designs' }, ...designButtons, solidTile),
+          h('div', { class: 'sns-designs' }, ...designButtons, solidTile, gradButton),
+          gradPanel,
           h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
           h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput)))],
       photo: ['写真', h('div', {},
@@ -578,6 +622,9 @@ const Sns = (() => {
         card('明るさ・色味',
           h('p', { class: 'muted' }, '比較画面の調整と同じ値です。ここで変えると比較画面にも反映されます。'),
           toneList),
+        card('BEFORE・AFTERの文字',
+          h('p', { class: 'muted' }, '比較画面と共通の大きさです。'),
+          LabelSize.slider(draw)),
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
           h('label', { class: 'slider' }, h('span', {}, '高さ'), tallInput),
@@ -588,7 +635,7 @@ const Sns = (() => {
       items: ['画像', card('画像を重ねる',
         h('p', { class: 'muted' }, '四角は文字の後ろの帯などに使えます。画像はロゴなどを重ねられます。仕上がりの上で、指で動かせます。'),
         itemList, h('div', { class: 'row' }, addRect, h('button', { onclick: () => imageInput.click() }, '画像を重ねる'), imageInput))],
-      text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '「位置」で左・中央・右を選びます。上下や細かい位置は、仕上がりの上で指で動かして調整します。'), textList,
+      text: ['文字', card('タイトル・文字', h('p', { class: 'muted' }, '「高さ」と「位置」で置く場所を決めます。仕上がりの上で、指で動かすこともできます。'), textList,
         h('button', { onclick: () => { s.texts.push(inked(newText(0.5), s.design)); renderTexts(); changed(); } }, '文字を追加'))],
       mask: ['隠す', card('隠す',
         h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
@@ -608,7 +655,7 @@ const Sns = (() => {
 
     // 携帯は上から順に、広い画面は左に仕上がり、右にタブと設定を並べる
     const page = h('div', { class: 'page sns-page' },
-      h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('h1', {}, 'SNS投稿画像')),
+      h('header', {}, h('button', { onclick: () => { clearTimeout(saveTimer); store(s); page.remove(); onClose(); } }, '‹ 戻る'), h('button', { onclick: () => { clearTimeout(saveTimer); store(s); onHome(); } }, 'TOP'), h('h1', {}, 'SNS投稿画像')),
       h('div', { class: 'sns-layout' },
         h('div', { class: 'sns-stage' }, canvas, h('div', { class: 'sns-tabs', role: 'tablist' }, ...tabButtons)),
         h('div', { class: 'sns-side' },
