@@ -12,7 +12,7 @@ const Sns = (() => {
     title: { name: 'タイトル', placeholder: 'タイトルを入力（改行できます）', make: () => ({ ...newText(0.1), role: 'title' }) },
     bottom: { name: '下の文字', placeholder: '説明などを入力（改行できます）', make: () => ({ ...newText(0.9), size: 40, role: 'bottom' }) }
   };
-  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, frame: false, items: [], texts: Object.values(FIXED).map(f => f.make()) });
+  const defaults = () => ({ size: 'square', color: '#e9e7e3', design: '', bg: '', scale: 0.94, y: 0.5, frame: false, frameColor: '#ffffff', frameWidth: 14, items: [], texts: Object.values(FIXED).map(f => f.make()) });
   // 背景デザインに合わせた色と書体
   const inked = (t, design) => DESIGNS[design] ? { ...t, color: DESIGNS[design].ink, font: DESIGNS[design].font } : t;
 
@@ -97,33 +97,6 @@ const Sns = (() => {
     try { return complete(JSON.parse(localStorage.getItem(KEY))); } catch { return defaults(); }
   }
 
-  // 名前を付けたテンプレート。患者さんのデータとは別の保存場所を使う
-  const Templates = (() => {
-    let dbp;
-    function connect() {
-      if (!dbp) dbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open('shorei-templates', 1);
-        req.onupgradeneeded = () => req.result.createObjectStore('templates', { keyPath: 'name' });
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return dbp;
-    }
-    async function run(mode, fn) {
-      const db = await connect();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction('templates', mode);
-        const req = fn(tx.objectStore('templates'));
-        tx.oncomplete = () => resolve(req.result);
-        tx.onerror = tx.onabort = () => reject(tx.error || new Error('保存に失敗しました'));
-      });
-    }
-    return {
-      all: () => run('readonly', t => t.getAll()),
-      put: item => run('readwrite', t => t.put(item)),
-      remove: name => run('readwrite', t => t.delete(name))
-    };
-  })();
   function store(s) {
     try { localStorage.setItem(KEY, JSON.stringify(s)); }
     catch { try { localStorage.setItem(KEY, JSON.stringify({ ...s, bg: '', items: s.items.filter(it => it.kind !== 'image') })); } catch { /* 保存できなくても作成は続ける */ } }
@@ -243,7 +216,8 @@ const Sns = (() => {
     if (h > H) { w *= H / h; h = H; }
     const x = (W - w) / 2, y = H * s.y - h / 2;
     s.items.filter(it => it.layer === 'under').forEach(it => drawItem(c, it, W, H, picture));
-    if (s.frame) { c.fillStyle = '#fff'; c.fillRect(x - 14, y - 14, w + 28, h + 28); }
+    const edge = s.frameWidth;
+    if (s.frame) { c.fillStyle = s.frameColor; c.fillRect(x - edge, y - edge, w + edge * 2, h + edge * 2); }
     c.drawImage(photo, x, y, w, h);
     canvas.photoRect = { x, y, w, h };
     masks.forEach(m => drawMask(c, m, canvas.photoRect, view));
@@ -252,17 +226,16 @@ const Sns = (() => {
   }
 
   // args: photos(ビフォア・アフターの canvas)、labels、1枚の大きさ W・H、
-  // crop(切り抜き)と masks(隠す部分)はこの写真だけに使い、テンプレートには入れない
-  // preset: 呼び出したテンプレートの設定
-  function open(root, args, preset, chosen = '', startTab = 'text') {
+  // crop(切り抜き)と masks(隠す部分)はこの写真だけに使い、次には残さない
+  function open(root, args) {
     const { filename, onClose, masks = [], crop = noCrop() } = args;
     const source = { ...args, crop };
     const composed = document.createElement('canvas');
     let view = null;
-    const s = preset || load();
+    const s = load();
     let bg = null;
     const canvas = h('canvas', { class: 'sns-preview', role: 'img', 'aria-label': '投稿画像の仕上がり' });
-    let tab = startTab;
+    let tab = 'text';
     const pictures = new Map();
     // 重ねる画像は読み込みが終わってから描く
     function picture(src) {
@@ -511,47 +484,19 @@ const Sns = (() => {
     canvas.addEventListener('pointerup', drop);
     canvas.addEventListener('pointercancel', drop);
 
-    // テンプレートの保存・呼び出し・削除
-    const list = h('select', { 'aria-label': '保存したテンプレート', onchange: () => updateButtons() });
-    const useBtn = h('button', { onclick: () => {
-      const item = items.find(t => t.name === list.value);
-      if (!item) return;
-      // 呼び出したら画面を作り直して、つまみや入力欄の値を合わせる
-      const next = complete(JSON.parse(JSON.stringify(item.settings)));
-      clearTimeout(saveTimer); store(next); page.remove();
-      open(root, args, next, item.name, 'template');
-    } }, '使う');
-    const removeBtn = h('button', { class: 'danger', onclick: async () => {
-      const target = list.value;
-      if (!target || !confirm(`テンプレート「${target}」を削除します。元に戻せません。`)) return;
-      try { await Templates.remove(target); await refresh(); }
-      catch (e) { alert('削除できませんでした: ' + e.message); }
-    } }, '削除');
-    const nameInput = h('input', { maxlength: 40, placeholder: '例: 豊胸の投稿用' });
-    nameInput.value = chosen;
-    let items = [];
-    function updateButtons() { useBtn.disabled = removeBtn.disabled = !list.value; }
-    async function refresh(select = '') {
-      items = (await Templates.all()).sort((a, b) => b.savedAt - a.savedAt);
-      list.replaceChildren(h('option', { value: '' }, items.length ? '選んでください' : 'まだ保存していません'),
-        ...items.map(t => h('option', { value: t.name }, t.name)));
-      list.value = items.some(t => t.name === select) ? select : '';
-      updateButtons();
-    }
-    const saveTemplate = h('button', { onclick: async () => {
-      const name = nameInput.value.trim();
-      if (!name) return alert('テンプレートの名前を入力してください');
-      if (items.some(t => t.name === name) && !confirm(`「${name}」を今の内容で上書きします。よろしいですか？`)) return;
-      try {
-        await Templates.put({ name, savedAt: Date.now(), settings: JSON.parse(JSON.stringify(s)) });
-        await refresh(name);
-        alert(`テンプレート「${name}」を保存しました`);
-      } catch (e) { alert('保存できませんでした: ' + e.message); }
-    } }, 'テンプレートを保存');
-
     // 色を選んだら、デザインと画像を外してその色にする
     const colorField = color('背景を1色にする', s, 'color');
     colorField.querySelector('input').addEventListener('input', () => { s.design = ''; s.bg = ''; removeBg.disabled = true; markDesign(); loadBg(); changed(); });
+
+    // 枠の太さや色を触ったら、枠を付けた状態にする
+    const frameWidth = slider('枠の太さ', s, 'frameWidth', 2, 60, 1), frameColor = color('枠の色', s, 'frameColor');
+    for (const el of [frameWidth, frameColor]) el.querySelector('input').addEventListener('input', () => {
+      if (s.frame) return;
+      s.frame = true;
+      const b = [...page.querySelectorAll('button')].find(b => b.textContent === '写真の枠を付ける');
+      b.className = 'on'; b.setAttribute('aria-pressed', 'true');
+      changed();
+    });
 
     // 設定は、仕上がりのすぐ下のタブで切り替える
     const card = (title, ...children) => h('div', { class: 'card' }, h('h2', {}, title), ...children);
@@ -568,9 +513,10 @@ const Sns = (() => {
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
           slider('上下', s, 'y', 0.2, 0.8, 0.005),
-          h('div', { class: 'row' }, toggle('白い枠', s, 'frame'))))],
+          h('div', { class: 'row' }, toggle('写真の枠を付ける', s, 'frame')),
+          frameWidth, frameColor))],
       mask: ['隠す', card('隠す',
-        h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。テンプレートには保存されません。'),
+        h('p', { class: 'muted' }, '仕上がりの画像の上で、指で動かせます。比較画面を閉じると消えます。'),
         maskList,
         h('div', { class: 'row' }, addMask('circle'), addMask('square'), addMask('mosaic')))],
       back: ['背景', h('div', {},
@@ -579,12 +525,7 @@ const Sns = (() => {
           h('div', { class: 'sns-designs' }, ...designButtons),
           h('p', { class: 'muted' }, 'オリジナルの画像も使えます'),
           h('div', { class: 'row' }, h('button', { onclick: () => bgInput.click() }, '背景画像をアップロード'), removeBg, bgInput),
-          h('p', {}), colorField))],
-      template: ['テンプレート', card('テンプレート',
-        h('div', { class: 'row' }, h('div', { class: 'grow' }, list), useBtn, removeBtn),
-        h('p', {}),
-        h('label', { class: 'field' }, '今の背景・文字・図形・画像・配置を、名前を付けて保存', nameInput),
-        saveTemplate)]
+          h('p', {}), colorField))]
     };
     const tabButtons = Object.entries(panels).map(([id, [name]]) => h('button', { role: 'tab', 'data-tab': id, onclick: () => { showTab(id); } }, name));
     function showTab(id) {
@@ -611,8 +552,6 @@ const Sns = (() => {
     root.append(page);
     window.scrollTo(0, 0);
     loadBg();
-    updateButtons();
-    refresh(chosen).catch(e => alert('テンプレートを読み込めませんでした: ' + e.message));
   }
   return { open, noCrop };
 })();

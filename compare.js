@@ -1,4 +1,4 @@
-// 比較画面。左右並べ・スライド切替・重ね合わせと、アフターの位置微調整。
+// 比較画面。左右並べ・スライド切替・重ね合わせと、ビフォア・アフターの位置微調整。
 const Compare = (() => {
   async function open(root, { kase, angleId, onClose }) {
     const guide = Guides.byId(angleId);
@@ -8,7 +8,7 @@ const Compare = (() => {
     if (!befores.length || !afters.length) return onClose();
 
     const W = guide.size[0] * 4, H = guide.size[1] * 4;
-    let before = befores[0], after = afters[0], bBmp, aBmp, adj;
+    let before = befores[0], after = afters[0], bBmp, aBmp, bAdj, adj;
     let mode = 'side', mix = 0.5, loadSeq = 0;
     const canvas = h('canvas', {});
     const ctx = canvas.getContext('2d');
@@ -36,7 +36,7 @@ const Compare = (() => {
     }
     function sideBySide(c) {
       c.fillStyle = '#000'; c.fillRect(0, 0, W * 2 + 12, H);
-      panel(c, bBmp, NONE, 0);
+      panel(c, bBmp, bAdj, 0);
       panel(c, aBmp, adj, W + 12);
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
@@ -47,7 +47,7 @@ const Compare = (() => {
       canvas.height = H;
       if (mode === 'side') return sideBySide(ctx);
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-      paint(ctx, bBmp, NONE);
+      paint(ctx, bBmp, bAdj);
       ctx.save();
       if (mode === 'wipe') {
         ctx.beginPath(); ctx.rect(W * mix, 0, W * (1 - mix), H); ctx.clip();
@@ -68,36 +68,52 @@ const Compare = (() => {
       const [b, a] = await Promise.all([createImageBitmap(before.blob), createImageBitmap(after.blob)]);
       if (seq !== loadSeq) return;
       bBmp = b; aBmp = a;
-      // 微調整値は、合わせた相手のビフォアが同じときだけ使う
+      bAdj = { ...NONE, ...before.align };
+      // アフターの微調整値は、合わせた相手のビフォアが同じときだけ使う
       adj = after.align && after.align.beforeId === before.id ? { ...after.align } : { ...NONE };
       syncSliders(); draw();
     }
 
-    let saveTimer = 0, pending = null;
+    // 調整値は写真ごとに保存する。続けて動かす間は待って、まとめて書き込む
+    let saveTimer = 0;
+    const unsaved = new Map();
     function flush() {
       clearTimeout(saveTimer);
-      if (!pending) return Promise.resolve();
-      const p = pending; pending = null;
-      return DB.putPhoto(p).catch(e => alert('位置調整を保存できませんでした: ' + e.message));
+      const list = [...unsaved];
+      unsaved.clear();
+      return Promise.all(list.map(([id, align]) => DB.patchPhoto(id, { align }))).catch(e => alert('位置調整を保存できませんでした: ' + e.message));
     }
-    function changed() {
+    function changed(side) {
       draw();
-      if (pending && pending !== after) flush();
-      after.align = { ...adj, beforeId: before.id };
-      pending = after;
+      const photo = side === 'before' ? before : after;
+      photo.align = side === 'before' ? { ...bAdj } : { ...adj, beforeId: before.id };
+      unsaved.set(photo.id, photo.align);
       clearTimeout(saveTimer);
       saveTimer = setTimeout(flush, 500);
     }
 
-    const sliders = {};
-    function slider(label, key, min, max, step, fmt) {
-      const val = h('span', {});
-      const input = h('input', { type: 'range', min, max, step, oninput: e => { adj[key] = +e.target.value; val.textContent = fmt(adj[key]); changed(); } });
-      sliders[key] = () => { input.value = adj[key]; val.textContent = fmt(adj[key]); };
-      return h('label', { class: 'slider' }, h('span', {}, label), input, val);
+    const sliders = [];
+    const syncSliders = () => sliders.forEach(f => f());
+    // side: 'before' か 'after'
+    function adjustCard(side, title) {
+      const value = () => side === 'before' ? bAdj : adj;
+      const slider = (label, key, min, max, step, fmt) => {
+        const val = h('span', {});
+        const input = h('input', { type: 'range', min, max, step, 'aria-label': `${title}の${label}`, oninput: e => { value()[key] = +e.target.value; val.textContent = fmt(value()[key]); changed(side); } });
+        sliders.push(() => { if (!value()) return; input.value = value()[key]; val.textContent = fmt(value()[key]); });
+        return h('label', { class: 'slider' }, h('span', {}, label), input, val);
+      };
+      return h('div', { class: 'card' },
+        h('h2', {}, `${title}の位置を微調整`),
+        slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
+        slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
+        slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
+        slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
+        h('div', { class: 'row' }, h('button', { onclick: () => {
+          if (side === 'before') bAdj = { ...NONE }; else adj = { ...NONE };
+          syncSliders(); changed(side);
+        } }, '調整をリセット')));
     }
-    const syncSliders = () => Object.values(sliders).forEach(f => f());
-
     const mixInput = h('input', { type: 'range', min: 0, max: 1, step: 0.01, oninput: e => { mix = +e.target.value; draw(); } });
     mixInput.value = mix;
     const mixRow = h('label', { class: 'slider', hidden: true }, h('span', {}, 'B ⇔ A'), mixInput);
@@ -137,7 +153,7 @@ const Compare = (() => {
 
     // 今の比較(左右並べ)を使って、SNS投稿画像を作る画面を開く。戻ると選んだ写真のまま
     // 切り抜きと隠す部分は、同じ写真の組み合わせの間は残す
-    let masks = [], crop, madeFor = '';
+    let masks = [], crop, madeFor = '', masksPlaced = '';
     function makePost() {
       if (!bBmp || !aBmp) return;
       flush();
@@ -150,10 +166,13 @@ const Compare = (() => {
         panel(x, bmp, a, 0);
         return c;
       };
-      const photos = [single(bBmp, NONE), single(aBmp, adj)];
+      const photos = [single(bBmp, bAdj), single(aBmp, adj)];
       const page = root.firstElementChild;
       page.hidden = true;
       if (madeFor !== before.id + after.id) { masks = []; crop = undefined; madeFor = before.id + after.id; }
+      // 位置を調整し直すと隠す場所がずれるので、隠す部分は付け直してもらう
+      const placed = JSON.stringify([bAdj.x, bAdj.y, bAdj.scale, bAdj.rot, adj.x, adj.y, adj.scale, adj.rot]);
+      if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
       Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
         onClose: () => { page.hidden = false; } });
@@ -168,13 +187,8 @@ const Compare = (() => {
       h('p', {}),
       h('div', { class: 'cmp' }, canvas),
       mixRow,
-      h('div', { class: 'card' },
-        h('h2', {}, 'AFTERの位置を微調整'),
-        slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
-        slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
-        slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
-        slider('上下', 'y', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
-        h('div', { class: 'row' }, h('button', { onclick: () => { adj = { ...NONE }; syncSliders(); changed(); } }, '調整をリセット'))),
+      adjustCard('before', 'BEFORE'),
+      adjustCard('after', 'AFTER'),
       h('div', { class: 'row' },
         h('button', { class: 'primary', onclick: () => exportImage().catch(e => alert(e.message)) }, '比較画像をダウンロード'),
         h('button', { class: 'primary', onclick: makePost }, 'SNS投稿画像を作る')),
