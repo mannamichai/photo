@@ -137,7 +137,7 @@ const App = (() => {
 
     // 撮影した角度は常に表示し、残りは部位ごとに折りたたむ
     const taken = angleCards.filter(a => a.count);
-    const groups = ['顔', '拡大', '体'].map(name => {
+    const groups = ['顔', 'パーツ', '体'].map(name => {
       const rest = angleCards.filter(a => !a.count && a.g.group === name);
       if (!rest.length) return null;
       return h('details', { class: 'card', open: !taken.length && name === '顔' }, h('summary', {}, `${name}の角度を追加（${rest.length}）`), h('p', {}), ...rest.map(a => a.el));

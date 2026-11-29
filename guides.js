@@ -173,9 +173,9 @@ const Guides = (() => {
     { id: 'face-r45', group: '顔', name: '右斜め45°', size: P34, parts: oblique, flip: true, hint: '患者さんの右側が写る向き' },
     { id: 'face-l90', group: '顔', name: '左横顔', size: P34, parts: profile, hint: '患者さんの左側が写る向き' },
     { id: 'face-r90', group: '顔', name: '右横顔', size: P34, parts: profile, flip: true, hint: '患者さんの右側が写る向き' },
-    { id: 'eyes', group: '拡大', name: '目元', size: L43, parts: eyes },
-    { id: 'nose', group: '拡大', name: '鼻', size: P34, parts: nose },
-    { id: 'mouth', group: '拡大', name: '口元', size: L43, parts: mouth },
+    { id: 'eyes', group: 'パーツ', name: '目元', size: L43, parts: eyes },
+    { id: 'nose', group: 'パーツ', name: '鼻', size: P34, parts: nose },
+    { id: 'mouth', group: 'パーツ', name: '口元', size: L43, parts: mouth },
     { id: 'body-front', group: '体', name: '体・正面', size: P34, parts: bodyFront },
     { id: 'body-side', group: '体', name: '体・左側面', size: P34, parts: bodySide },
     { id: 'body-side-r', group: '体', name: '体・右側面', size: P34, parts: bodySide, flip: true }
@@ -186,7 +186,7 @@ const Guides = (() => {
     part('vertical', '縦の中心線', cx, cy, L(cx, 20, cx, H - 20, true)),
     part('horizontal', '横の中心線', cx, cy, L(20, cy, W - 20, cy, true))
   ];
-  for (const [key, group, size, rx, ry] of [['face', '顔', P34, 92, 128], ['zoom', '拡大', L43, 140, 95], ['body', '体', P34, 100, 160]]) {
+  for (const [key, group, size, rx, ry] of [['face', '顔', P34, 92, 128], ['zoom', 'パーツ', L43, 140, 95], ['body', '体', P34, 100, 160]]) {
     const [W, H] = size;
     for (let n = 1; n <= 3; n++) {
       list.push({ id: `${key}-other${n}`, group, name: `${group}・その他${n}`, size, parts: free(W / 2, H / 2, rx, ry, W, H), custom: true });
