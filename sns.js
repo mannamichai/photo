@@ -227,10 +227,10 @@ const Sns = (() => {
     canvas.textBoxes = s.texts.map(t => ({ t, box: drawText(c, t, W, H) })).filter(b => b.box);
   }
 
-  // args: photos(ビフォア・アフターの canvas)、labels、1枚の大きさ W・H、
+  // args: photos(ビフォア・アフターの canvas)、labels、1枚の大きさ W・H、tone(明るさ・色味の読み書き)、
   // crop(切り抜き)と masks(隠す部分)はこの写真だけに使い、次には残さない
   function open(root, args) {
-    const { filename, onClose, masks = [], crop = noCrop() } = args;
+    const { filename, onClose, tone, masks = [], crop = noCrop() } = args;
     const source = { ...args, crop };
     const composed = document.createElement('canvas');
     let view = null;
@@ -440,6 +440,32 @@ const Sns = (() => {
         ...(crop.linked ? one(0) : [h('h3', {}, 'ビフォア'), ...one(0), h('h3', {}, 'アフター'), ...one(1)]));
     }
 
+    // 明るさ・色味。ビフォアとアフターをタブで切り替えて、別々に直す
+    const toneList = h('div', {});
+    let toneSide = 0;
+    const waiting = new Set();
+    // 写真全体を計算し直すので、続けて動かす間は画面の更新ごとに1回にまとめる
+    function retone(i, values) {
+      tone.set(i, values);
+      if (!waiting.size) requestAnimationFrame(() => { waiting.forEach(n => tone.apply(n)); waiting.clear(); draw(); });
+      waiting.add(i);
+    }
+    function renderTone() {
+      const i = toneSide, name = ['BEFORE', 'AFTER'][i];
+      const range = (label, key, min, max, step, fmt) => {
+        const val = h('span', {}, fmt(tone.get(i)[key]));
+        const input = h('input', { type: 'range', min, max, step, 'aria-label': `投稿画像の${name}の${label}`, oninput: e => { retone(i, { [key]: +e.target.value }); val.textContent = fmt(+e.target.value); } });
+        input.value = tone.get(i)[key];
+        return h('label', { class: 'slider' }, h('span', {}, label), input, val);
+      };
+      const tab = n => h('button', { role: 'tab', class: n === i ? 'on' : '', 'aria-selected': String(n === i), onclick: () => { toneSide = n; renderTone(); } }, ['BEFORE', 'AFTER'][n]);
+      toneList.replaceChildren(
+        h('div', { class: 'tabs', role: 'tablist' }, tab(0), tab(1)),
+        range('明るさ', 'light', 0.8, 2, 0.01, v => Math.round(v * 100) + '%'),
+        range('色味', 'warm', -40, 40, 1, v => v === 0 ? '0' : v > 0 ? `暖 ${v}` : `寒 ${-v}`),
+        h('div', { class: 'row' }, h('button', { onclick: () => { retone(i, { light: 1, warm: 0 }); renderTone(); } }, `${name}を元の明るさ・色に戻す`)));
+    }
+
     // 重ねる四角と画像
     const itemList = h('div', {});
     function renderItems() {
@@ -557,6 +583,9 @@ const Sns = (() => {
         card('写真の切り抜き',
           h('p', { class: 'muted' }, '余分な背景は「見せる横幅・高さ」で切り、拡大と位置で合わせます。比較として正しく伝わるよう、2枚は同じ倍率が基本です。'),
           cropList),
+        card('明るさ・色味',
+          h('p', { class: 'muted' }, '比較画面の調整と同じ値です。ここで変えると比較画面にも反映されます。'),
+          toneList),
         card('比較写真全体の大きさ',
           slider('大きさ', s, 'scale', 0.4, 1, 0.005),
           h('label', { class: 'slider' }, h('span', {}, '高さ'), tallInput),
@@ -598,7 +627,7 @@ const Sns = (() => {
             deliver(blob, filename).catch(e => alert(e.message));
           }, 'image/jpeg', 0.92) }, '投稿画像をダウンロード'))));
     draw();
-    renderTexts(); renderCrop(); renderMasks(); renderItems(); markDesign(); showTab(tab);
+    renderTexts(); renderCrop(); renderTone(); renderMasks(); renderItems(); markDesign(); showTab(tab);
     root.append(page);
     window.scrollTo(0, 0);
     loadBg();

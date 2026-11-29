@@ -205,15 +205,21 @@ const Compare = (() => {
       if (!bBmp || !aBmp) return;
       flush();
       // 拡大して切り抜いても粗くならないように、文字なしの写真を2倍の大きさで渡す
-      const single = (bmp, a) => {
-        const c = document.createElement('canvas');
+      const single = (side, c = document.createElement('canvas')) => {
         c.width = W * 2; c.height = H * 2;
         const x = c.getContext('2d');
         x.scale(2, 2); x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-        panel(x, bmp, a, 0);
+        panel(x, toned(side), side === 'before' ? bAdj : adj, 0);
         return c;
       };
-      const photos = [single(toned('before'), bAdj), single(toned('after'), adj)];
+      const sides = ['before', 'after'];
+      const photos = sides.map(side => single(side));
+      // 投稿画像の画面でも明るさ・色味を直せる。値は比較画面と共通で、写真ごとに保存する
+      const tone = {
+        get: i => toneOf(sides[i]),
+        set(i, values) { Object.assign(toneOf(sides[i]), values); syncSliders(); changed(sides[i], 'tone'); },
+        apply: i => single(sides[i], photos[i])
+      };
       const page = root.firstElementChild;
       page.hidden = true;
       if (madeFor !== before.id + after.id) { masks = []; crop = undefined; madeFor = before.id + after.id; }
@@ -222,7 +228,7 @@ const Compare = (() => {
       if (placed !== masksPlaced) { masks = []; masksPlaced = placed; }
       crop = crop || Sns.noCrop();
       Route.set('sns', kase.id, angleId);
-      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
+      Sns.open(root, { photos, labels: ['BEFORE', 'AFTER ' + Stages.afterLabel(after.stage)], W, H, crop, masks, tone, filename:`${safeName(kase.code)}_${safeName(Guides.label(angleId, kase))}_SNS.jpg`,
         onClose: () => { page.hidden = false; Route.set('compare', kase.id, angleId); } });
     }
 
