@@ -62,7 +62,7 @@ const Camera = (() => {
     const useRef = ref && stage !== 'before';
 
     let stream = null, tilt = null, zoom = (useRef && ref.zoom) || 1, facing = (useRef && ref.facing) || prefs.facing;
-    let alive = true, timer = 0, startSeq = 0, countdown = 0, delay = 0;
+    let alive = true, timer = 0, startSeq = 0;
     // ガイド線の調整。アフターはビフォア撮影時と同じ、それ以外は角度ごとに前回の値
     const guideKey = 'guide:' + angleId;
     const stored = () => { try { return JSON.parse(localStorage.getItem(guideKey)); } catch { return null; } };
@@ -209,17 +209,6 @@ const Camera = (() => {
       try { review(await save(video, cropRect(), { zoom, facing, tilt: tilt && { ...tilt }, guide: { ...adj } })); }
       catch (e) { alert(e.message); }
     }
-    function shoot() {
-      if (countdown) return;
-      if (!delay) return capture();
-      let n = delay;
-      msg.hidden = false; msg.textContent = n;
-      countdown = setInterval(() => {
-        if (--n > 0) { msg.textContent = n; return; }
-        clearInterval(countdown); countdown = 0; msg.hidden = true; capture();
-      }, 1000);
-    }
-
     const fileInput = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
       const f = e.target.files[0];
       e.target.value = '';
@@ -233,7 +222,7 @@ const Camera = (() => {
       } catch (err) { alert('取り込めませんでした: ' + err.message); }
     } });
 
-    const shutter = h('button', { class: 'shutter', 'aria-label': 'シャッター', onclick: shoot });
+    const shutter = h('button', { class: 'shutter', 'aria-label': 'シャッター', onclick: capture });
     const levelBtn = h('button', { hidden: true, onclick: async () => {
       try {
         if (await DeviceOrientationEvent.requestPermission() === 'granted') listenMotion();
@@ -252,7 +241,6 @@ const Camera = (() => {
       ghostBtn.textContent = ghostNames[prefs.ghost];
       drawGhost();
     } }, refBmp ? ghostNames[prefs.ghost] : '重ね: ビフォア未撮影');
-    const delayBtn = h('button', { onclick: () => { delay = { 0: 3, 3: 10, 10: 0 }[delay]; delayBtn.textContent = delay ? `タイマー ${delay}秒` : 'タイマーなし'; } }, 'タイマーなし');
 
     const slider = (label, attrs, fmt, apply) => {
       const val = h('span', {}, fmt(+attrs.value));
@@ -354,7 +342,7 @@ const Camera = (() => {
 
     function close() {
       alive = false;
-      clearInterval(timer); clearInterval(countdown);
+      clearInterval(timer);
       stop();
       window.removeEventListener('deviceorientation', onOrient);
       window.removeEventListener('resize', layout);
@@ -384,7 +372,8 @@ const Camera = (() => {
         refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
         sizeRow,
         slider('写真の拡大',{ min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
-        h('div', { class: 'row' }, delayBtn, shutter,
+        // 左を空けて、シャッターを中央に置く
+        h('div', { class: 'shoot-row' }, h('span', {}), shutter,
           h('button', { onclick: () => { facing = prefs.facing = facing === 'environment' ? 'user' : 'environment'; start(); } }, 'カメラ切替')),
         h('div', { class: 'row' }, levelBtn))));
 

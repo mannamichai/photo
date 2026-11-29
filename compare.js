@@ -9,11 +9,9 @@ const Compare = (() => {
 
     const W = guide.size[0] * 4, H = guide.size[1] * 4;
     let before = befores[0], after = afters[0], bBmp, aBmp, adj;
-    let mode = 'side', mix = 0.5, showGuide = false, loadSeq = 0;
+    let mode = 'side', mix = 0.5, loadSeq = 0;
     const canvas = h('canvas', {});
     const ctx = canvas.getContext('2d');
-    const guideImg = new Image();
-    guideImg.onload = () => draw();
 
     function paint(c, bmp, a, dx = 0) {
       const s = Math.max(W / bmp.width, H / bmp.height);
@@ -43,20 +41,11 @@ const Compare = (() => {
       label(c, 'BEFORE', 20);
       label(c, 'AFTER ' + Stages.afterLabel(after.stage), W + 32);
     }
-    // ガイド線は、ビフォア撮影時に調整した形で重ねる
-    function loadGuide() {
-      guideImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Guides.overlay(angleId, before.guide).replace('width="100%" height="100%"', `width="${W}" height="${H}"`));
-    }
-    const paintGuide = (c, dx = 0) => c.drawImage(guideImg, dx, 0, W, H);
     function draw() {
       if (!bBmp || !aBmp) return;
       canvas.width = mode === 'side' ? W * 2 + 12 : W;
       canvas.height = H;
-      if (mode === 'side') {
-        sideBySide(ctx);
-        if (showGuide && guideImg.complete) { paintGuide(ctx); paintGuide(ctx, W + 12); }
-        return;
-      }
+      if (mode === 'side') return sideBySide(ctx);
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
       paint(ctx, bBmp, NONE);
       ctx.save();
@@ -72,12 +61,10 @@ const Compare = (() => {
         ctx.font = 'bold 44px sans-serif';
         label(ctx, 'AFTER', W - ctx.measureText('AFTER').width - 56);
       }
-      if (showGuide && guideImg.complete) paintGuide(ctx);
     }
 
     async function load() {
       const seq = ++loadSeq;
-      loadGuide();
       const [b, a] = await Promise.all([createImageBitmap(before.blob), createImageBitmap(after.blob)]);
       if (seq !== loadSeq) return;
       bBmp = b; aBmp = a;
@@ -118,24 +105,22 @@ const Compare = (() => {
     const modeBtns = [['side', '左右に並べる'], ['wipe', 'スライド比較'], ['over', '重ねる']].map(([m, text]) =>
       h('button', { class: m === mode ? 'on' : '', onclick: e => {
         mode = m; modeBtns.forEach(b => { b.className = ''; }); e.target.className = 'on';
-        mixRow.hidden = m === 'side'; draw();
+        mixRow.hidden = m === 'side'; canvas.classList.toggle('swipe', m !== 'side'); draw();
       } }, text));
 
-    // 画像を指でドラッグしてアフターの位置を合わせる
-    let drag = null;
-    canvas.addEventListener('pointerdown', e => { if (!adj) return; drag = { x: e.clientX, y: e.clientY, ax: adj.x, ay: adj.y }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => {
-      if (!drag) return;
-      const k = canvas.width / canvas.clientWidth;
-      const clamp = v => Math.max(-0.5, Math.min(0.5, v));
-      adj.x = clamp(drag.ax + (e.clientX - drag.x) * k / W);
-      adj.y = clamp(drag.ay + (e.clientY - drag.y) * k / H);
-      syncSliders(); changed();
-    });
-    canvas.addEventListener('pointerup', () => { drag = null; });
-    canvas.addEventListener('pointercancel', () => { drag = null; });
+    // 写真の上を左右になぞると「B ⇔ A」のつまみと同じように動く。写真の位置は変えない
+    let swiping = false;
+    function follow(e) {
+      const r = canvas.getBoundingClientRect();
+      mix = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      mixInput.value = mix; draw();
+    }
+    canvas.addEventListener('pointerdown', e => { if (mode === 'side') return; swiping = true; canvas.setPointerCapture(e.pointerId); follow(e); });
+    canvas.addEventListener('pointermove', e => { if (swiping) follow(e); });
+    canvas.addEventListener('pointerup', () => { swiping = false; });
+    canvas.addEventListener('pointercancel', () => { swiping = false; });
 
-    const optionText = p => `${Stages.name(p.stage)} ${formatDate(p.takenAt)}`;
+    const optionText = p =>`${Stages.name(p.stage)} ${formatDate(p.takenAt)}`;
     const picker = (list, onPick) => h('select', { onchange: e => onPick(list.find(p => p.id === e.target.value)) },
       ...list.map(p => h('option', { value: p.id }, optionText(p))));
 
@@ -152,13 +137,12 @@ const Compare = (() => {
       h('div', { class: 'row' },
         h('label', { class: 'field grow' }, 'BEFORE', picker(befores, p => { flush(); before = p; load(); })),
         h('label', { class: 'field grow' }, 'AFTER', picker(afters, p => { flush(); after = p; load(); }))),
-      h('div', { class: 'row' }, ...modeBtns,
-        h('button', { onclick: e => { showGuide = !showGuide; e.target.className = showGuide ? 'on' : ''; draw(); } }, 'ガイド線')),
+      h('div', { class: 'row' }, ...modeBtns),
       h('p', {}),
       h('div', { class: 'cmp' }, canvas),
       mixRow,
       h('div', { class: 'card' },
-        h('h2', {}, 'AFTERの位置を微調整（画像のドラッグでも動きます）'),
+        h('h2', {}, 'AFTERの位置を微調整'),
         slider('大きさ', 'scale', 0.7, 1.4, 0.005, v => Math.round(v * 100) + '%'),
         slider('回転', 'rot', -15, 15, 0.1, v => v.toFixed(1) + '°'),
         slider('左右', 'x', -0.5, 0.5, 0.002, v => (v * 100).toFixed(1)),
