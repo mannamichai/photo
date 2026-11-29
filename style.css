@@ -60,8 +60,6 @@ details.card[open] { padding-bottom: 0; }
 .cam-panel { padding: 4px 10px calc(10px + env(safe-area-inset-bottom)); max-height: 44vh; overflow-y: auto; }
 .cam-panel .row { justify-content: center; margin-bottom: 6px; }
 .cam-panel button { padding: 6px 12px; min-height: 40px; font-size: 13px; }
-.shoot-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-bottom: 6px; }
-.shoot-row > button:last-child { justify-self: start; }
 .slider { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; }
 .slider span:first-child { width: 8em; flex: none; }
 .slider input { flex: 1; padding: 0; background: none; border: 0; min-height: 30px; }

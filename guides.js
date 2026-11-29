@@ -8,9 +8,22 @@ const Guides = (() => {
   // 部位: id, 画面に出す名前, 拡大の中心, 線
   const part = (id, name, cx, cy, ...svg) => ({ id, name, c: [cx, cy], svg: svg.join('') });
 
+  // まとまり(parent)を動かすと中の部位も一緒に動き、中の部位は別々にも動かせる
+  const child = (parent, ...args) => ({ ...part(...args), parent });
+
   const front = [
-    part('outline', '輪郭・中心線', 150, 195, E(150, 195, 92, 128), L(150, 30, 150, 370, true)),
-    part('eye', '目', 150, 178, L(20, 178, 280, 178), T(22, 173, '目'), E(112, 178, 20, 9), E(188, 178, 20, 9)),
+    part('outline', '輪郭・中心線（全体）', 150, 195),
+    child('outline', 'outlineTL', '輪郭 左上', 150, 195, P('M58 195 A92 128 0 0 1 150 67')),
+    child('outline', 'outlineTR', '輪郭 右上', 150, 195, P('M150 67 A92 128 0 0 1 242 195')),
+    child('outline', 'outlineBL', '輪郭 左下', 150, 195, P('M150 323 A92 128 0 0 1 58 195')),
+    child('outline', 'outlineBR', '輪郭 右下', 150, 195, P('M242 195 A92 128 0 0 1 150 323')),
+    child('outline', 'center', '縦の中心線', 150, 200, L(150, 30, 150, 370, true)),
+    part('eye', '目（両方と線）', 150, 178, L(20, 178, 280, 178), T(22, 173, '目')),
+    child('eye', 'eyeL', '画面左の目', 112, 178, E(112, 178, 20, 9)),
+    child('eye', 'eyeR', '画面右の目', 188, 178, E(188, 178, 20, 9)),
+    part('ear', '耳（両方）', 150, 202),
+    child('ear', 'earL', '画面左の耳', 50, 202, E(50, 202, 8, 26)),
+    child('ear', 'earR', '画面右の耳', 250, 202, E(250, 202, 8, 26)),
     part('nose', '鼻', 150, 218, P('M150 196 L137 226 Q150 240 163 226 Z'), L(60, 235, 240, 235, true), T(62, 249, '鼻下')),
     part('mouth', '口', 150, 268, P('M120 268 Q135 256 150 262 Q165 256 180 268 Q150 288 120 268 Z'), L(75, 268, 225, 268, true), T(22, 271, '口')),
     part('chin', 'あご', 150, 323, L(90, 323, 210, 323), T(215, 327, 'あご'))
@@ -19,10 +32,13 @@ const Guides = (() => {
   // 左向きの横顔。右向きは左右反転して使う
   const profile = [
     part('outline', '額の輪郭', 118, 118, P('M150 62 C105 66 88 100 90 140 C91 155 84 165 86 175')),
-    part('back', '後頭部・首の輪郭', 220, 210, P('M150 62 C215 58 255 105 250 175 C246 220 225 245 228 290 L240 360')),
+    part('back', '後頭部・首（両方）', 220, 210),
+    child('back', 'backHead', '後頭部の輪郭', 205, 175, P('M150 62 C215 58 255 105 250 175 C246 220 225 245 228 290')),
+    child('back', 'backNeck', '首の輪郭', 234, 325, P('M228 290 L240 360')),
     part('center', '縦の中心線', 190, 200, L(190, 30, 190, 370, true)),
     part('slant', '斜めの基準線', 150, 182, L(40, 214, 260, 150, true)),
-    part('eye', '目', 110, 178, L(20, 178, 280, 178), T(22, 173, '目')),
+    part('eye', '目（形と線）', 110, 178, L(20, 178, 280, 178), T(22, 173, '目')),
+    child('eye', 'eyeShape', '目の形', 108, 178, P('M120 169 Q105 173 100 178 Q106 184 120 185 M110 172 Q105 178 110 183')),
     part('nose', '鼻', 76, 210, P('M86 175 C84 188 62 212 62 222 C64 232 80 232 84 236')),
     part('mouth', '口', 84, 255, P('M84 236 C86 244 78 252 86 258 C80 264 84 270 90 274')),
     part('chin', 'あご', 120, 305, P('M90 274 C86 292 88 312 112 318 C135 322 160 312 178 296 L185 360'), L(50, 318, 250, 318, true), T(225, 333, 'あご')),
@@ -31,10 +47,15 @@ const Guides = (() => {
 
   // 左を向いた斜め45度
   const oblique = [
-    part('outline', '顔の輪郭', 163, 195,
-      P('M168 66 C115 66 82 100 80 150 C79 172 90 182 84 198 C80 220 86 262 112 296 C125 314 142 324 158 322 C190 316 225 285 238 245 C258 180 245 70 168 66')),
+    part('outline', '顔の輪郭（全体）', 163, 195),
+    child('outline', 'outlineFarTop', '奥側の上の輪郭', 163, 195, P('M168 66 C115 66 82 100 80 150 C79 172 90 182 84 198')),
+    child('outline', 'outlineFarBottom', '奥側の下の輪郭', 163, 195, P('M84 198 C80 220 86 262 112 296 C125 314 142 324 158 322')),
+    child('outline', 'outlineNearTop', '手前の上の輪郭', 163, 195, P('M238 245 C258 180 245 70 168 66')),
+    child('outline', 'outlineNearBottom', '手前の下の輪郭', 163, 195, P('M158 322 C190 316 225 285 238 245')),
     part('center', '縦の中心線', 132, 200, L(132, 30, 132, 370, true)),
-    part('eye', '目', 140, 178, L(20, 178, 280, 178), T(22, 173, '目'), E(108, 178, 13, 8), E(172, 178, 20, 9)),
+    part('eye', '目（両方と線）', 140, 178, L(20, 178, 280, 178), T(22, 173, '目')),
+    child('eye', 'eyeFar', '奥の目', 108, 178, E(108, 178, 13, 8)),
+    child('eye', 'eyeNear', '手前の目', 172, 178, E(172, 178, 20, 9)),
     part('nose', '鼻', 125, 212, P('M128 178 C122 200 108 218 108 228 C112 236 124 236 132 232'), L(60, 232, 220, 232, true)),
     part('mouth', '口', 135, 268, P('M110 268 Q122 258 134 263 Q148 256 166 268 Q136 286 110 268 Z'), L(75, 268, 215, 268, true)),
     part('chin', 'あご', 152, 322, L(90, 322, 215, 322)),
@@ -69,20 +90,24 @@ const Guides = (() => {
   ];
 
   const bodyFront = [
-    part('outline', '画面左の輪郭', 101, 235,
-      P('M137 88 L135 105 C110 112 82 118 75 135 L65 240 M85 150 C95 200 108 235 105 262 C100 290 88 305 86 380')),
-    part('outlineR', '画面右の輪郭', 199, 235,
-      P('M163 88 L165 105 C190 112 218 118 225 135 L235 240 M215 150 C205 200 192 235 195 262 C200 290 212 305 214 380')),
+    part('outline', '画面左の輪郭（全体）', 101, 235),
+    child('outline', 'armL', '左の肩・腕', 101, 165, P('M137 88 L135 105 C110 112 82 118 75 135 L65 240')),
+    child('outline', 'trunkL', '左の胴・脚', 96, 265, P('M85 150 C95 200 108 235 105 262 C100 290 88 305 86 380')),
+    part('outlineR', '画面右の輪郭（全体）', 199, 235),
+    child('outlineR', 'armR', '右の肩・腕', 199, 165, P('M163 88 L165 105 C190 112 218 118 225 135 L235 240')),
+    child('outlineR', 'trunkR', '右の胴・脚', 204, 265, P('M215 150 C205 200 192 235 195 262 C200 290 212 305 214 380')),
     part('center', '縦の中心線', 150, 205, L(150, 20, 150, 390, true)),
     part('head', '頭', 150, 55, E(150, 55, 28, 34)),
     ...levels
   ];
 
   const bodySide = [
-    part('outline', '体の前側の輪郭', 125, 235,
-      P('M140 88 C135 110 140 118 128 130 C105 160 95 185 118 205 C128 235 118 262 125 300 L135 380')),
-    part('outlineR', '体の後ろ側の輪郭', 185, 235,
-      P('M168 85 C172 110 195 125 195 160 C195 205 175 230 178 260 C205 285 200 330 180 345 L178 380')),
+    part('outline', '体の前側の輪郭（全体）', 125, 235),
+    child('outline', 'frontUp', '前側の上', 120, 147, P('M140 88 C135 110 140 118 128 130 C105 160 95 185 118 205')),
+    child('outline', 'frontDown', '前側の下', 126, 292, P('M118 205 C128 235 118 262 125 300 L135 380')),
+    part('outlineR', '体の後ろ側の輪郭（全体）', 185, 235),
+    child('outlineR', 'backUp', '後ろ側の上', 182, 172, P('M168 85 C172 110 195 125 195 160 C195 205 175 230 178 260')),
+    child('outlineR', 'backDown', '後ろ側の下', 188, 320, P('M178 260 C205 285 200 330 180 345 L178 380')),
     part('center', '縦の中心線', 155, 205, L(155, 20, 155, 390, true)),
     part('head', '頭', 150, 55, E(150, 55, 28, 34)),
     ...levels
@@ -141,16 +166,18 @@ const Guides = (() => {
     const [W, H] = g.size;
     // (cx, cy) を中心に拡大してから、ずらす
     const move = (v, cx, cy) => `translate(${cx + v.x * W} ${cy + v.y * H}) scale(${v.s * v.w} ${v.s}) translate(${-cx} ${-cy})`;
+    const place = p => move(a.parts[p.id] || NEUTRAL, g.flip ? W - p.c[0] : p.c[0], p.c[1]);
     const layer = back => g.parts.map(p => {
-      const cx = g.flip ? W - p.c[0] : p.c[0];
-      const color = p.id === selected ? '#ffe14a' : '#5ef2ff';
+      const parent = p.parent && g.parts.find(q => q.id === p.parent);
+      const on = !!selected && (p.id === selected || p.parent === selected);
+      const color = on ? '#ffe14a' : '#5ef2ff';
       let svg = p.svg;
       // 左右反転する角度では文字を出さない
       if (back || g.flip) svg = svg.replace(/<text[^>]*>[^<]*<\/text>/g, '');
       else svg = svg.replace(/<text /g, `<text fill="${color}" stroke="none" font-size="11" `);
       if (g.flip) svg = `<g transform="translate(${W} 0) scale(-1 1)">${svg}</g>`;
-      const style = back ? 'stroke="#000" stroke-opacity=".45" stroke-width="2.6"' : `stroke="${color}" stroke-width="${p.id === selected ? 2 : 1.1}"`;
-      return `<g transform="${move(a.parts[p.id] || NEUTRAL, cx, p.c[1])}" ${style}>${svg}</g>`;
+      const style = back ? 'stroke="#000" stroke-opacity=".45" stroke-width="2.6"' : `stroke="${color}" stroke-width="${on ? 2 : 1.1}"`;
+      return `<g transform="${parent ? place(parent) + ' ' : ''}${place(p)}" ${style}>${svg}</g>`;
     }).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%">` +
       `<g fill="none" transform="${move(a, W / 2, H / 2)}">${layer(true)}${layer(false)}</g></svg>`;

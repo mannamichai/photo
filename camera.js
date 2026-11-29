@@ -1,6 +1,6 @@
 // 撮影画面。ガイド線・ビフォア重ね表示・傾き・明るさのチェック。
 const Camera = (() => {
-  const prefs = { facing: 'environment', guide: true, grid: false, ghost: 'alpha', alpha: 0.4 };
+  const prefs = { guide: true, grid: false, ghost: 'alpha', alpha: 0.4 };
   let motionAllowed = false;
 
   // 画像の明るさ・色味・左右差を数値にする
@@ -61,7 +61,8 @@ const Camera = (() => {
     const refStats = refBmp ? stats(refBmp) : null;
     const useRef = ref && stage !== 'before';
 
-    let stream = null, tilt = null, zoom = (useRef && ref.zoom) || 1, facing = (useRef && ref.facing) || prefs.facing;
+    const facing = 'environment'; // 背面カメラだけを使う
+    let stream = null, tilt = null, zoom = (useRef && ref.zoom) || 1;
     let alive = true, timer = 0, startSeq = 0;
     // ガイド線の調整。アフターはビフォア撮影時と同じ、それ以外は角度ごとに前回の値
     const guideKey = 'guide:' + angleId;
@@ -152,8 +153,8 @@ const Camera = (() => {
         dr = ((dr + 540) % 360) - 180;
         const dp = tilt.pitch - target.pitch;
         out.push(chip(Math.abs(dr) <= 2 ? '左右の傾き OK' : `端末が${dr > 0 ? '左' : '右'}に${Math.abs(dr).toFixed(0)}°傾き`, Math.abs(dr) <= 2));
-        // pitch が正 = 画面が上向き。背面カメラは下向き、前面カメラは上向きになる
-        const camDown = (dp > 0) === (facing === 'environment');
+        // pitch が正 = 画面が上向き = 背面カメラは下向き
+        const camDown = dp > 0;
         out.push(chip(Math.abs(dp) <= 3 ? '上下の角度 OK' : `カメラが${camDown ? '下' : '上'}向き ${Math.abs(dp).toFixed(0)}°`, Math.abs(dp) <= 3));
       }
       if (stream && video.videoWidth) {
@@ -282,7 +283,7 @@ const Camera = (() => {
     const percent = v => Math.round(v * 100) + '%';
     const offset = v => String(Math.round(v * 100));
     const targetSelect = h('select', { onchange: e => { target = e.target.value; setGuide(adj); } },
-      h('option', { value: '' }, '全体'), ...guide.parts.map(p => h('option', { value: p.id }, p.name)));
+      h('option', { value: '' }, '全体'), ...guide.parts.map(p => h('option', { value: p.id }, (p.parent ? '└ ' : '') + p.name)));
     const adjustPanel = h('div', { hidden: true },
       h('label', { class: 'field' }, '動かす線（選んだ線は黄色になります）', targetSelect),
       h('div', { class: 'muted' }, '画面を2本指で拡大・縮小、1本指で移動もできます'),
@@ -326,7 +327,9 @@ const Camera = (() => {
       if (!other) {
         if (!adjusting) return;
         // 部位は全体の拡大の内側にあるので、その分を割って指の動きに合わせる
-        const kx = target ? adj.s * adj.w : 1, ky = target ? adj.s : 1;
+        const part = guide.parts.find(p => p.id === target);
+        const up = (part && part.parent && adj.parts[part.parent]) || Guides.NEUTRAL;
+        const kx = target ? adj.s * adj.w * up.s * up.w : 1, ky = target ? adj.s * up.s : 1;
         change({ x: current().x + (now.x - prev.x) / stageBox.clientWidth / kx, y: current().y + (now.y - prev.y) / stageBox.clientHeight / ky });
         return;
       }
@@ -372,9 +375,7 @@ const Camera = (() => {
         refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
         sizeRow,
         slider('写真の拡大',{ min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
-        // 左を空けて、シャッターを中央に置く
-        h('div', { class: 'shoot-row' }, h('span', {}), shutter,
-          h('button', { onclick: () => { facing = prefs.facing = facing === 'environment' ? 'user' : 'environment'; start(); } }, 'カメラ切替')),
+        h('div', { class: 'row' }, shutter),
         h('div', { class: 'row' }, levelBtn))));
 
     const observer = new ResizeObserver(layout);
