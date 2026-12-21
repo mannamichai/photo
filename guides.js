@@ -1,5 +1,5 @@
 // 撮影する角度の一覧と、画面に重ねる位置合わせの線。
-// 座標は 縦長 300x400 / 横長 400x300。線は部位ごとに分けて、別々に調整できる。
+// 線の座標は 縦長 300x400 / 横長 400x300。顔と体は写真を 9:16(300x533)の縦長にして、線は上下の中央に置く。線は部位ごとに分けて、別々に調整できる。
 const Guides = (() => {
   const L = (x1, y1, x2, y2, dash) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${dash ? ' stroke-dasharray="6 5"' : ''}/>`;
   const P = d => `<path d="${d}"/>`;
@@ -220,6 +220,8 @@ const Guides = (() => {
   ];
 
   const P34 = [300, 400], L43 = [400, 300];
+  // 顔と体の写真の形(9:16)。線は 300x400 のまま、上下に余白を足して中央に置く
+  const TALL = [300, 533], DY = (TALL[1] - P34[1]) / 2;
   // パーツ1つ分の、正面・左右の斜め45度・左右の真横。正面の id は以前の写真と同じにする
   function angles(id, family, title, size, straight, oblique45, side) {
     const one = (suffix, name, parts, flip, dir) => ({
@@ -257,7 +259,8 @@ const Guides = (() => {
       across('hTop', '横の線（上）', H / 4), across('horizontal', '横の中心線', H / 2, true), across('hBottom', '横の線（下）', H * 3 / 4)
     ];
   };
-  for (const [key, group, size] of [['face', '顔', P34], ['zoom', 'パーツ', L43], ['body', '体', P34]]) {
+  for (const g of list) if (g.group === '顔' || g.group === '体') { g.size = TALL; g.dy = DY; }
+  for (const [key, group, size] of [['face', '顔', TALL], ['zoom', 'パーツ', L43], ['body', '体', TALL]]) {
     for (let n = 1; n <= 3; n++) {
       list.push({ id: `${key}-other${n}`, group, family: 'その他', name:`${group}・その他${n}`, size, parts: free(...size), custom: true });
     }
@@ -309,6 +312,7 @@ const Guides = (() => {
         let x = p.points[grip.i][0] + o[0], y = p.points[grip.i][1] + o[1], kx = 1, ky = 1;
         if (g.flip) x = W - x;
         chain.forEach(({ v, c }, n) => {
+          if (n === chain.length - 1) y += g.dy || 0; // 全体の調整の前に、線を縦長の中央へ寄せる
           const cx = g.flip && n < chain.length - 1 ? W - c[0] : c[0];
           x = cx + v.x * W + v.s * v.w * (x - cx); y = c[1] + v.y * H + v.s * (y - c[1]);
           kx *= v.s * v.w; ky *= v.s;
@@ -339,7 +343,7 @@ const Guides = (() => {
       return `<g transform="${parent ? place(parent) + ' ' : ''}${place(p)}" ${style}>${svg}</g>`;
     }).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%">` +
-      `<g fill="none" transform="${move(a, W / 2, H / 2)}">${layer(true)}${layer(false)}</g>` +
+      `<g fill="none" transform="${move(a, W / 2, H / 2)}"><g transform="translate(0 ${g.dy || 0})">${layer(true)}${layer(false)}</g></g>` +
       (grips ? handles(id, a, selected).map(h => `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="5" fill="#ffe14a" stroke="#000" stroke-width="1"/>`).join('') : '') +
       '</svg>';
   }
