@@ -396,6 +396,16 @@ const Camera = (() => {
     const guideBtn = toggle('ガイド線', 'guide', () => { guideLayer.hidden = !prefs.guide; });
     applyGuide();
 
+    // スライダー類はふだん閉じておき、撮影中の映像を大きく見せる
+    const morePanel = h('div', { hidden: true },
+      refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
+      sizeRow,
+      slider('写真の拡大', { min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
+      h('div', { class: 'row' }, levelBtn));
+    const moreBtn = h('button', { onclick: () => {
+      morePanel.hidden = !morePanel.hidden;
+      moreBtn.className = morePanel.hidden ? '' : 'on';
+    } }, '設定');
     const stageName = Stages.name(stage);
     root.replaceChildren(h('div', { class: 'cam' },
       h('div', { class: 'cam-top' },
@@ -405,16 +415,14 @@ const Camera = (() => {
         h('button', { onclick: () => fileInput.click() }, '写真を取り込む'), fileInput),
       wrap, meters,
       h('div', { class: 'cam-panel' },
-        h('div', { class: 'row' }, ghostBtn,
+        h('div', { class: 'row cam-tools' }, ghostBtn,
           guideBtn,
           toggle('マス目', 'grid', () => { gridLayer.hidden = !prefs.grid; }),
-          adjustBtn),
-        adjustPanel,
-        refBmp ? slider('重ねの濃さ', { min: 0.1, max: 0.8, step: 0.05, value: prefs.alpha }, v => Math.round(v * 100) + '%', v => { prefs.alpha = v; drawGhost(); }) : null,
-        sizeRow,
-        slider('写真の拡大',{ min: 1, max: 3, step: 0.1, value: zoom }, v => v.toFixed(1) + '倍', applyZoom),
+          adjustBtn,
+          moreBtn),
         h('div', { class: 'row' }, shutter),
-        h('div', { class: 'row' }, levelBtn))));
+        adjustPanel,
+        morePanel)));
 
     const observer = new ResizeObserver(layout);
     observer.observe(wrap);
